@@ -1,0 +1,243 @@
+name: Sync Upstream & Release
+
+# 追踪 margbug01/MyDouyin 上游：每次上游发布新的桌面 Release 后，
+# 三方合并到 fork 的 main（我们的「额外扩展」作为独立提交保留），
+# 冲突时自动开 Issue 并停止（绝不硬推），无冲突则构建 Windows 全套资产
+# 并发布 fork 自己的 Release（tagPrefix: touch-v），供内置自动更新使用。
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Force rebuild & release even when upstream version is unchanged
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync upstream & release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSIS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nsis
+          makensis -VERSION
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git remote add upstream https://github.com/margbug01/MyDouyin.git || true
+          git fetch upstream main --tags --force
+          git fetch origin main
+
+      - name: Check upstream latest desktop release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Upstream publishes desktop releases as v<version>; mobile uses mobile-*.
+          tag=$(gh api repos/margbug01/MyDouyin/releases --jq '[.[] | select(.tag_name | startswith("v")) | select(.draft == false)] | sort_by(.published_at) | reverse | .[0].tag_name')
+          version=${tag#v}
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Upstream desktop release: $tag (version $version)"
+
+          # Determine fork release counter based on upstream version.
+          # Fork versions are <upstream>+<N> so Compare() always ranks them above
+          # the upstream <upstream> and our own updates never downgrade to upstream.
+          fork_prefix="${version}+"
+          counter=$(gh api repos/${{ github.repository }}/releases --jq "[.[] | select(.tag_name | startswith(\"touch-v${fork_prefix}\")) | .tag_name | sub(\"^touch-v${fork_prefix}\"; \"\") | tonumber? // 0] | max // 0")
+          counter=$((counter + 1))
+          echo "fork_version=${version}+${counter}" >> "$GITHUB_OUTPUT"
+          echo "fork_tag=touch-v${version}+${counter}" >> "$GITHUB_OUTPUT"
+
+      - name: Three-way merge upstream main
+        id: merge
+        run: |
+          set +e
+          base=$(git merge-base HEAD upstream/main)
+          echo "merge_base=$(git rev-parse --short "$base")" >> "$GITHUB_OUTPUT"
+          echo "upstream_head=$(git rev-parse --short upstream/main)" >> "$GITHUB_OUTPUT"
+          git merge --no-edit --no-ff -m "chore(upstream): merge margbug01/MyDouyin $(git rev-parse --short upstream/main)" upstream/main
+          rc=$?
+          echo "merge_rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            git merge --abort || true
+          fi
+          exit 0
+
+      - name: Open conflict issue and fail
+        if: steps.merge.outputs.merge_rc != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+          BASE: ${{ steps.merge.outputs.merge_base }}
+          UPSTREAM_HEAD: ${{ steps.merge.outputs.upstream_head }}
+        run: |
+          title="[upstream sync] merge conflict with ${UPSTREAM_TAG}"
+          existing=$(gh issue list -R "${{ github.repository }}" --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          body=$(cat <<EOF
+          Upstream release \`${UPSTREAM_TAG}\` cannot be merged automatically into fork \`main\`.
+
+          - Merge base: \`${BASE}\`
+          - Upstream head: \`${UPSTREAM_HEAD}\`
+          - Fork workflow: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          No force push was performed. Please resolve the conflict manually on \`main\`, then re-run this workflow.
+          EOF
+          )
+          if [ -n "$existing" ]; then
+            echo "Existing conflict issue #$updated, skipping creation"
+          else
+            gh issue create -R "${{ github.repository }}" --title "$title" --body "$body" --label "upstream-sync" || \
+              gh issue create -R "${{ github.repository }}" --title "$title" --body "$body"
+          fi
+          echo "::error::Upstream merge conflict; no release published"
+          exit 1
+
+      - name: Check whether anything changed
+        id: changed
+        run: |
+          if [ "${{ inputs.force_build }}" = "true" ]; then
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          upstream_head=$(git rev-parse upstream/main)
+          current_head=$(git rev-parse HEAD)
+          # Build if upstream advanced, or if our last release tag is missing on HEAD.
+          last_tag=$(git describe --tags --abbrev=0 --match "touch-v*" 2>/dev/null || true)
+          if [ -n "$last_tag" ] && [ "$(git rev-list -n 1 "$last_tag")" = "$current_head" ] && [ "${{ steps.upstream.outputs.tag }}" = "$(git tag --list 'touch-v*' --sort=-creatordate | head -n1 | sed 's/^touch-v//; s/+[0-9]*$//' | sed 's/^/v/')" ]; then
+            echo "build=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push merged main
+        if: steps.changed.outputs.build == 'yes'
+        run: git push origin main
+
+      - name: Prepare fork build config (temporary, source mygo.json untouched)
+        if: steps.changed.outputs.build == 'yes'
+        env:
+          FORK_VERSION: ${{ steps.upstream.outputs.fork_version }}
+          FORK_PUBLIC_KEY: ${{ vars.FORK_UPDATER_PUBLIC_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = json.load(open("mygo.json", encoding="utf-8"))
+          cfg["version"] = os.environ["FORK_VERSION"]
+          cfg["updates"] = {
+              "publicKey": os.environ["FORK_PUBLIC_KEY"],
+              "github": "${{ github.repository }}",
+              "tagPrefix": "touch-v",
+              "deltas": 1,
+          }
+          with open("mygo.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          ver = os.environ["FORK_VERSION"]
+          with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+              old = f.read()
+          section = f"## {ver}\n\n- Fork build based on upstream {os.environ.get('UPSTREAM_TAG', 'v' + ver.split('+')[0])}.\n- Custom \"额外扩展\" (Extras & More) touch/pen gesture adaptation.\n\n"
+          with open("CHANGELOG.md", "w", encoding="utf-8") as f:
+              f.write(section + old)
+          PY
+          echo "--- temporary mygo.json ---"
+          cat mygo.json
+
+      - name: Build Windows (amd64 + arm64) and sign updates
+        if: steps.changed.outputs.build == 'yes'
+        env:
+          LC_ALL: C.UTF-8
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          go tool mygo build -platform windows/amd64,windows/arm64 \
+            -version "${{ steps.upstream.outputs.fork_version }}" \
+            -o fork-dist
+
+      - name: Prepare release assets
+        if: steps.changed.outputs.build == 'yes'
+        env:
+          FORK_VERSION: ${{ steps.upstream.outputs.fork_version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          v="$FORK_VERSION"
+          tag="${{ steps.upstream.outputs.fork_tag }}"
+          mkdir -p release-assets
+          # Collect all versioned Windows artifacts from fork-dist/windows-*.
+          find fork-dist -maxdepth 2 -type f | while IFS= read -r f; do
+            base=$(basename "$f")
+            case "$base" in
+              *.exe|*.tar.gz|*.delta|update-windows-*.json|SHA256SUMS|install.ps1)
+                # Avoid bare MyDouyin.exe collision between arches: keep only amd64 bare exe
+                if [ "$base" = "MyDouyin.exe" ] && [[ "$f" != *windows-amd64* ]]; then continue; fi
+                cp -f "$f" "release-assets/$base"
+                ;;
+            esac
+          done
+          # Add convenient zip archives alongside tar.gz (Windows portable users).
+          for arch in amd64 arm64; do
+            dir="fork-dist/windows-$arch"
+            if [ -d "$dir" ]; then
+              (cd "$dir" && zip -q -r "../../release-assets/mydouyin-${v}-windows-${arch}.zip" MyDouyin.exe .mygo-files)
+            fi
+          done
+          # Recompute SHA256SUMS over final published files (excluding itself).
+          (cd release-assets && sha256sum $(ls -1 | grep -v '^SHA256SUMS$' | sort) > SHA256SUMS)
+          echo "=== release assets ==="
+          (cd release-assets && ls -lh)
+          # Create/update the fork release (draft first, upload, then publish).
+          if gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$tag" -R "${{ github.repository }}" --clobber release-assets/*
+          else
+            notes="Automated fork release tracking margbug01/MyDouyin ${UPSTREAM_TAG:-upstream}
+
+            Requires Windows 10/11. This fork adds the **额外扩展 (Extras & More)** settings page for touch/pen gesture adaptation; ordinary mouse behavior is unchanged unless you opt in.
+
+            - Upstream base: \`${{ steps.upstream.outputs.tag }}\`
+            - Fork version: \`${v}\` (updates come only from \`10lvl01/MyDouyin\`; will not be overwritten by official releases)
+            - Windows x64: installer / tar.gz / zip / bare MyDouyin.exe
+            - Windows ARM64 (Galaxy Book2 SM-W737): installer / tar.gz / zip"
+            gh release create "$tag" -R "${{ github.repository }}" --title "MyDouyin Touch Fork ${v}" --notes "$notes" --latest=false release-assets/*
+          fi
+          # Ensure release is published (not draft) so mygo updater can read manifests.
+          gh release edit "$tag" -R "${{ github.repository }}" --draft=false --latest=false
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Tag fork main
+        if: steps.changed.outputs.build == 'yes'
+        run: |
+          tag="${{ steps.upstream.outputs.fork_tag }}"
+          git tag -f "$tag" HEAD
+          git push origin "refs/tags/$tag" --force
