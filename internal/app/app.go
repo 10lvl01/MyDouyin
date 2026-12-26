@@ -325,6 +325,9 @@ type stageHUD struct {
 	pointerY       float32
 	wasOver        bool
 	overlayHovered bool
+	// touchPin / touchHide: 「额外扩展」触摸单击点亮/隐藏控制栏（仅覆盖自动显隐，不改偏好）
+	touchPin  bool
+	touchHide bool
 }
 
 // want updates stage pointer activity and reports whether the HUD should be
@@ -341,6 +344,12 @@ func (h *stageHUD) want(now time.Time, px, py float32, over, pinned, clear bool)
 		if !clear {
 			h.activeAt = now
 		}
+	}
+	if h.touchPin {
+		return true, 0
+	}
+	if h.touchHide {
+		return false, 0
 	}
 	switch {
 	case over && (!h.wasOver || px != h.pointerX || py != h.pointerY):
@@ -740,7 +749,7 @@ type app struct {
 	tray          trayHandle
 	trayVisTimer  *time.Timer
 	trayTipBase   string
-	trayIconID    string // taskMgrIconID of what it shows
+	trayIconID    string                     // taskMgrIconID of what it shows
 	newTray       func() (trayHandle, error) // nil uses mygo.NewTray when a.win != nil
 	setDockVisFn  func(visible bool)         // nil uses mygo.App.Dock.Show/Hide when a.win != nil
 	trayCheckWait time.Duration              // 0 uses 400ms for post-layout occlusion recheck (#1214)
@@ -809,17 +818,17 @@ type app struct {
 	// fullScreenMaximized has Windows full screen keep the window maximized,
 	// so that tools at the screen's top edge still show over it (#757).
 	fullScreenMaximized  bool
-	taskMgrName          string    // Windows Task Manager process display name (#1549)
-	taskMgrBranchName    string    // Windows Task Manager branch / OS window title (#1549)
-	taskMgrNameDraft     string    // draft text in Settings for taskMgrName
-	taskMgrBranchDraft   string    // draft text in Settings for taskMgrBranchName
-	taskMgrNameBox       ui.Handle // focus handle for taskMgrName input
-	taskMgrBranchBox     ui.Handle // focus handle for taskMgrBranchName input
-	taskMgrRunningName   string    // alias process name currently active in this process
+	taskMgrName          string       // Windows Task Manager process display name (#1549)
+	taskMgrBranchName    string       // Windows Task Manager branch / OS window title (#1549)
+	taskMgrNameDraft     string       // draft text in Settings for taskMgrName
+	taskMgrBranchDraft   string       // draft text in Settings for taskMgrBranchName
+	taskMgrNameBox       ui.Handle    // focus handle for taskMgrName input
+	taskMgrBranchBox     ui.Handle    // focus handle for taskMgrBranchName input
+	taskMgrRunningName   string       // alias process name currently active in this process
 	taskMgrIcon          *taskMgrIcon // the user's own icon, nil for the app's (#1598)
-	taskMgrRunningIcon   string    // taskMgrIconID of the icon in this process's alias
-	settingsTaskMgrOpen  bool      // whether Task Manager display name disclosure is open
-	taskMgrSettingsForce bool      // tests may force showing the Windows-only settings section
+	taskMgrRunningIcon   string       // taskMgrIconID of the icon in this process's alias
+	settingsTaskMgrOpen  bool         // whether Task Manager display name disclosure is open
+	taskMgrSettingsForce bool         // tests may force showing the Windows-only settings section
 	// rightClick and middleClick are what a click of the right and the middle
 	// button does on a playing video's picture, in place of its menu (#963).
 	// rightClickFullScreen is the right button's former switch, kept in step
@@ -914,23 +923,26 @@ type app struct {
 	historyFind    string // what is typed in 观看历史's search field (#61)
 	historyFilter  string // 观看历史 filter: "" (全部), "live" (直播), "video" (视频)
 
-	settingsOpen             bool            // the settings dialog (settings.go)
-	settingsPage             settingsPage    // the page of it shown
-	settingsModeGroup        modeGroupID     // active group in 各模式专属
-	settingsCollapsedMode    [modeCount]bool // sibling mode cards collapsed in 各模式专属
-	settingsCollapsedPlugins map[string]bool // plugin cards collapsed in 各模式专属
-	settingsQuery            string          // live global search query in settings nav
-	settingsSearchBox        ui.Handle       // focus handle for global settings search input
-	settingsKeyQuery         string          // live search query on 快捷键
-	settingsKeyBox           ui.Handle       // focus handle for 快捷键 search input
-	settingsKeyScope         string          // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "hongguo", "bili", "fanqie")
-	settingsAISubOpen        bool            // collapsible AI 实时字幕接口 panel
-	settingsTVAdvOpen        bool            // collapsible MyTV 高级 · TMDB 与安卓源引擎 panel
-	settingsExtAdvOpen       bool            // collapsible 外部播放器高级选项 panel
-	settingsCompOpen         bool            // collapsible 客厅电视伴侣 panel
-	settingsDAVOpen          bool            // collapsible WebDAV 云同步 panel
-	settingsSponsorOpen      bool            // collapsible B 站空降助手 panel (#278)
-	settingsFQTTSOpen        bool            // collapsible 番茄小说听书 panel (#355)
+	settingsOpen             bool             // the settings dialog (settings.go)
+	settingsPage             settingsPage     // the page of it shown
+	touchSettings            touchSettings    // 「额外扩展」持久化参数
+	tr                       touchRun         // 「额外扩展」运行态
+	touchBrightness          float64          // 亮度当前值镜像
+	settingsModeGroup        modeGroupID      // active group in 各模式专属
+	settingsCollapsedMode    [modeCount]bool  // sibling mode cards collapsed in 各模式专属
+	settingsCollapsedPlugins map[string]bool  // plugin cards collapsed in 各模式专属
+	settingsQuery            string           // live global search query in settings nav
+	settingsSearchBox        ui.Handle        // focus handle for global settings search input
+	settingsKeyQuery         string           // live search query on 快捷键
+	settingsKeyBox           ui.Handle        // focus handle for 快捷键 search input
+	settingsKeyScope         string           // active scope filter pill on 快捷键 ("", "all", "window", "player", "short", "hongguo", "bili", "fanqie")
+	settingsAISubOpen        bool             // collapsible AI 实时字幕接口 panel
+	settingsTVAdvOpen        bool             // collapsible MyTV 高级 · TMDB 与安卓源引擎 panel
+	settingsExtAdvOpen       bool             // collapsible 外部播放器高级选项 panel
+	settingsCompOpen         bool             // collapsible 客厅电视伴侣 panel
+	settingsDAVOpen          bool             // collapsible WebDAV 云同步 panel
+	settingsSponsorOpen      bool             // collapsible B 站空降助手 panel (#278)
+	settingsFQTTSOpen        bool             // collapsible 番茄小说听书 panel (#355)
 	sponsor                  sponsorSettings
 	settingsFile             string      // where the settings are kept, "" not to keep them
 	dl                       dyDownloads // 抖音 and TikTok's 下载列表 (dy_download.go)
@@ -942,16 +954,16 @@ type app struct {
 
 	isolatedSearch       map[hub.Source]bool
 	incognitoSources     map[hub.Source]bool // where 无痕模式 is set apart from incognito; replaced, never changed (#1603)
-	searchRetentionDays  int        // 搜索历史保留时长（天）；0=默认 365 天，-1=长期保存 (#1252)
-	hub                  *hub.Log   // the cross-mode watch timeline and recent searches (hub_ui.go)
-	hubUI                hubUIState // its 历史 / 全部来源搜索 panel
-	hubRev               int        // counts what was recorded, so the panel reloads after one
-	incognito            bool       // 无痕模式, which pauses the hub's log (#1151)
-	refreshOnEnter       bool       // 进入时刷新 (#1154): see refreshesOnEnter
-	refreshSavesProgress bool       // refresh snapshots can be restored by browser back (#1181)
-	escapeRefresh        bool       // Esc at an exhausted root refreshes it (#1182)
-	defaultVideoPanel    string     // default panel for newly opened videos (#1185)
-	hubLast              hub.Item   // the item recorded last, which a relaunch for an update opens again (#131)
+	searchRetentionDays  int                 // 搜索历史保留时长（天）；0=默认 365 天，-1=长期保存 (#1252)
+	hub                  *hub.Log            // the cross-mode watch timeline and recent searches (hub_ui.go)
+	hubUI                hubUIState          // its 历史 / 全部来源搜索 panel
+	hubRev               int                 // counts what was recorded, so the panel reloads after one
+	incognito            bool                // 无痕模式, which pauses the hub's log (#1151)
+	refreshOnEnter       bool                // 进入时刷新 (#1154): see refreshesOnEnter
+	refreshSavesProgress bool                // refresh snapshots can be restored by browser back (#1181)
+	escapeRefresh        bool                // Esc at an exhausted root refreshes it (#1182)
+	defaultVideoPanel    string              // default panel for newly opened videos (#1185)
+	hubLast              hub.Item            // the item recorded last, which a relaunch for an update opens again (#131)
 
 	mouseGestures                 bool         // 鼠标手势 (#1130)
 	mouseSideNavigation           bool         // 鼠标侧键作为浏览器前进 / 后退 (#1180)
@@ -3985,6 +3997,10 @@ func (a *app) moreComments(sh *sheet) {
 // escape leaves a chat for the inbox, closes what is open beside the page,
 // or else the page on top.
 func (a *app) escape() {
+	// 「额外扩展」：先收起触摸点亮的控制栏或锁定快进
+	if a.touchEscape() {
+		return
+	}
 	// A bar's menu first, before full screen and the page (#1296).
 	if a.menus.dismiss() {
 		return

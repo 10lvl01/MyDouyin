@@ -704,6 +704,7 @@ func (a *app) view(c *ui.Context) {
 		a.autoScrollInput(c, ev)
 		a.gestureInput(ev)
 	})
+	a.touchControllerFrame(c)
 	shortVideoBlocked := modalOpen || textFocused
 	if !a.browserActiveIsNewTab() {
 		if toggle := a.playPause(modalOpen || textFocused, shortVideoBlocked); toggle != nil {
@@ -2604,6 +2605,10 @@ func (a *app) stage(c *ui.Context, p *page) {
 				return true
 			}
 		}
+		// 「额外扩展」：双指捏合开关、以及触摸滑动的统一控制（普通鼠标滚轮不受影响）。
+		if a.touchHandleStageBoxInput(ev) {
+			return true
+		}
 		// A sideways swipe goes through a 图文 post's pictures; up and down, the list.
 		var album *slot
 		if p.idx < len(p.list) && len(p.list[p.idx].photos()) > 1 {
@@ -2647,7 +2652,9 @@ func (a *app) stage(c *ui.Context, p *page) {
 		picture := ui.Box(c.Key("picture")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
 		if !a.pipOn {
 			picture.HandleInput(func(ev ui.InputEvent) bool {
-				return a.pictureInput(p, ev)
+				return a.touchStageHandle(c, p, ev, func(ev ui.InputEvent) bool {
+					return a.pictureInput(p, ev)
+				})
 			})
 		}
 		if p.idx >= len(p.list) {
@@ -2670,6 +2677,11 @@ func (a *app) stage(c *ui.Context, p *page) {
 		bounds := box.Bounds()
 		if bounds.W > 0 && bounds.H > 0 {
 			a.pictureBounds = bounds
+			a.tr.picBounds = bounds
+		}
+		// 「额外扩展」原始手指触点挂在最外层舞台 box 上（覆盖控制栏/按钮等全部子层），与笔/鼠标互不影响。
+		if a.touchCfg().EnableTouchGestures {
+			a.touchConsumeFingers(c, box.Touches(), bounds.W, bounds.H, !a.pipOn && !a.settingsOpen)
 		}
 		now := c.Now()
 		px, py, over := box.PointerPosition()
@@ -2891,6 +2903,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 		a.boostBadge(c)
 		a.stageIndicator(c)
 		a.drawStageClock(c, a.fullScreen(), alpha)
+		a.touchOverlayRender(c)
 	})
 }
 
@@ -4946,7 +4959,7 @@ func (a *app) refreshFunc() func() {
 // than going to another episode.
 func (a *app) videoInput(toggle func()) func(ui.InputEvent) bool {
 	menus := a.bar()
-	return func(ev ui.InputEvent) bool {
+	return a.touchWrapPictureInput(func(ev ui.InputEvent) bool {
 		if menus.pictureInput(ev) || a.pictureClickInput(ev, a.toggleFullScreen, a.toggleTheater) || a.windowWheel(ev) {
 			return true
 		}
@@ -4971,7 +4984,7 @@ func (a *app) videoInput(toggle func()) func(ui.InputEvent) bool {
 			return true
 		}
 		return false
-	}
+	})
 }
 
 // setFullScreen has the video fill the screen, or not: the window full

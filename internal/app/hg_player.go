@@ -83,6 +83,8 @@ type hgStageHUD struct {
 	pointerY       float32
 	wasOver        bool
 	overlayHovered bool
+	touchPin       bool // 「额外扩展」触摸单击点亮
+	touchHide      bool // 「额外扩展」触摸单击隐藏
 }
 
 func (h *hgStageHUD) want(now time.Time, px, py float32, over, pinned bool) (show bool, hideIn time.Duration) {
@@ -98,6 +100,12 @@ func (h *hgStageHUD) want(now time.Time, px, py float32, over, pinned bool) (sho
 		h.activeAt = time.Time{}
 	}
 	h.wasOver = over
+	if h.touchPin {
+		return true, 0
+	}
+	if h.touchHide {
+		return false, 0
+	}
 	if pinned {
 		return true, 0
 	}
@@ -2627,6 +2635,12 @@ func (a *app) hgStage(c *ui.Context, h *hgApp, hp *hgPlayer) {
 			picture.HandleInput(func(ev ui.InputEvent) bool {
 				// Only the picture owns wheel navigation. The drawer and the
 				// danmaku field have their own input targets outside it.
+				if ev.Kind == ui.InputZoom {
+					return a.touchWrapPictureInput(func(e ui.InputEvent) bool { return false })(ev)
+				}
+				if a.touchHandleStageBoxInput(ev) {
+					return true
+				}
 				if a.windowWheel(ev) {
 					return true
 				}
@@ -2649,6 +2663,12 @@ func (a *app) hgStage(c *ui.Context, h *hgApp, hp *hgPlayer) {
 		}
 
 		bounds := box.Bounds()
+		if bounds.W > 0 && bounds.H > 0 {
+			a.tr.picBounds = bounds
+		}
+		if a.touchCfg().EnableTouchGestures {
+			a.touchConsumeFingers(c, box.Touches(), bounds.W, bounds.H, !a.pipOn && !a.settingsOpen)
+		}
 		now := c.Now()
 		px, py, over := box.PointerPosition()
 		overBar := over && bounds.H > 0 && py >= bounds.H-72
@@ -2740,6 +2760,7 @@ func (a *app) hgStage(c *ui.Context, h *hgApp, hp *hgPlayer) {
 			a.miniProgress(c, "hg-mini-progress", a.fullScreen(), hp.at, dur, !hp.paused, alpha, pal.accent)
 		}
 		a.boostBadge(c)
+		a.touchOverlayRender(c)
 	})
 }
 
