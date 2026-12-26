@@ -116,7 +116,7 @@ jobs:
           EOF
           )
           if [ -n "$existing" ]; then
-            echo "Existing conflict issue #$updated, skipping creation"
+            echo "Existing conflict issue #$existing, skipping creation"
           else
             gh issue create -R "${{ github.repository }}" --title "$title" --body "$body" --label "upstream-sync" || \
               gh issue create -R "${{ github.repository }}" --title "$title" --body "$body"
