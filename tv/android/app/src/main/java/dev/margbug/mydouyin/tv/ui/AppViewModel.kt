@@ -2162,6 +2162,7 @@ class AppViewModel internal constructor(
                 relatedWorksJob?.cancel()
                 val closing = playback.session
                 closing?.let(::syncDetailWatched)
+                closing?.let(::syncFeedEpisode)
                 playback.close()
                 forceHongguoAutoplay = false
                 hongguoUpdatePlayJob?.cancel()
@@ -3870,6 +3871,17 @@ class AppViewModel internal constructor(
         val ids = s.watchedEpisodeIds
         if (ids.isEmpty()) return
         detail = d.copy(load = Load.Ready(det.copy(routes = det.routes.map { it.copy(episodes = it.episodes.withWatched(ids)) })))
+    }
+
+    /** Puts the episode [s] was left at on its 红果 drama's feed cards, which 刷剧 plays on from after a full player (#1654). */
+    private fun syncFeedEpisode(s: PlaySession) {
+        if (s.source != Mode.HONGGUO || s.episodes.size < 2) return
+        feeds.entries.toList().forEach { (key, st) ->
+            val page = st.load.valueOrNull ?: return@forEach
+            if (page.items.none { it.source == s.source && it.id == s.id }) return@forEach
+            val items = page.items.map { if (it.source == s.source && it.id == s.id) it.copy(episode = s.currentEpisodeIndex + 1) else it }
+            feeds[key] = st.copy(load = Load.Ready(page.copy(items = items)))
+        }
     }
 
     private var sourceJob: Job? = null
