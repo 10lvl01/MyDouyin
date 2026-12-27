@@ -1,5 +1,10 @@
 package dev.margbug.mydouyin.tv.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performScrollToIndex
 import android.content.Context
@@ -36,6 +41,7 @@ import dev.margbug.mydouyin.tv.core.FeedPage
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
 import dev.margbug.mydouyin.tv.remote.UiIntent
+import dev.margbug.mydouyin.tv.ui.phone.DramaPosterCard
 import dev.margbug.mydouyin.tv.ui.phone.PhoneBrowseScreen
 import dev.margbug.mydouyin.tv.ui.phone.PhoneBrowseSection
 import dev.margbug.mydouyin.tv.ui.phone.PhoneCardStyle
@@ -231,6 +237,14 @@ class PhoneBrowseUiTest {
         assertEquals(3, phoneGridColumns(PhoneCardStyle.DRAMA_POSTER, 358.dp))
         assertEquals(1, phoneGridColumns(PhoneCardStyle.BOOK_ROW, 358.dp))
         assertTrue(phoneGridColumns(PhoneCardStyle.DRAMA_POSTER, 900.dp) > 3)
+    }
+
+    @Test fun xhsPosterAllowsThreeTitleLines() {
+        val title = "小红书发现页很长的帖子标题".repeat(5)
+        compose.setContent { DramaPosterCard(MediaCard(Mode.of("xhs"), "note", title), "", Modifier.width(108.dp)) }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(title).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(3, layouts.single().lineCount)
     }
 
     @Test fun longPressRemovesOnlyTheSelectedRecentBook() = removeRecentBook(tv = false)

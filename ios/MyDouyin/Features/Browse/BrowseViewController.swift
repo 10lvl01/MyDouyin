@@ -179,21 +179,21 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     /// One group holding every card of a waterfall: each goes under the shortest column, as tall
     /// as its cover's shape at the column's width plus its text.
-    static func waterfallGroup(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat) -> NSCollectionLayoutGroup {
-        let frames = waterfallFrames(ratios: ratios, columns: columns, width: width, gutter: gutter, scale: scale)
+    static func waterfallGroup(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat, textHeight: CGFloat = waterfallTextHeight) -> NSCollectionLayoutGroup {
+        let frames = waterfallFrames(ratios: ratios, columns: columns, width: width, gutter: gutter, scale: scale, textHeight: textHeight)
         let height = max(frames.map(\.maxY).max() ?? 1, 1)
         return NSCollectionLayoutGroup.custom(
             layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(width), heightDimension: .absolute(height))
         ) { _ in frames.map { NSCollectionLayoutGroupCustomItem(frame: $0) } }
     }
 
-    static func waterfallFrames(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat = 1) -> [CGRect] {
+    static func waterfallFrames(ratios: [CGFloat], columns: Int, width: CGFloat, gutter: CGFloat, scale: CGFloat = 1, textHeight: CGFloat = waterfallTextHeight) -> [CGRect] {
         let count = max(columns, 1)
         let columnWidth = max((width - gutter * CGFloat(count - 1)) / CGFloat(count), 1)
         var heights = Array(repeating: CGFloat(0), count: count)
         return ratios.map { ratio in
             let column = heights.indices.min { heights[$0] < heights[$1] } ?? 0
-            let itemHeight = columnWidth / max(ratio, 0.01) + waterfallTextHeight * scale
+            let itemHeight = columnWidth / max(ratio, 0.01) + textHeight * scale
             let frame = CGRect(x: CGFloat(column) * (columnWidth + gutter), y: heights[column], width: columnWidth, height: itemHeight)
             heights[column] += itemHeight + gutter * 1.5
             return frame
@@ -1247,7 +1247,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             let gutter: CGFloat = 8
             let group = Self.waterfallGroup(
                 ratios: items.map(\.coverRatio), columns: Self.waterfallColumns(width: width, scale: scale),
-                width: width - (gutter + 2) * 2, gutter: gutter, scale: scale
+                width: width - (gutter + 2) * 2, gutter: gutter, scale: scale,
+                textHeight: Self.waterfallTextHeight + (store.activeMode == .xhs ? ceil(Theme.Font.cardTitleCompact().lineHeight) : 0)
             )
             let layoutSection = NSCollectionLayoutSection(group: group)
             layoutSection.contentInsets = NSDirectionalEdgeInsets(
@@ -3369,7 +3370,8 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
                 for: indexPath
             ) as? ShortVideoCardCell else { return UICollectionViewCell() }
             let card = items[indexPath.item]
-            cell.configure(with: card, coverRatio: card.coverRatio, scale: store.settings.browseScale(for: store.activeMode))
+            cell.configure(with: card, coverRatio: card.coverRatio, scale: store.settings.browseScale(for: store.activeMode),
+                           titleLines: store.activeMode == .xhs ? 3 : 2)
             return cell
 
         case .feedList(let items, let showRanks):

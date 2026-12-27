@@ -283,7 +283,7 @@ internal fun ShortVideoCard(
             topStart = card.coverBadge.takeIf { it.isNotEmpty() }?.let { { ArtworkBadge(it) } },
             bottomEnd = card.durationSec.takeIf { it > 0 }?.let { { ArtworkBadge(formatTime(it.toLong())) } },
         )
-        TitleText(card.title.ifBlank { card.subtitle }, lines = 2)
+        TitleText(card.title.ifBlank { card.subtitle }, lines = if (card.source.id == "xhs") 3 else 2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             AvatarBadgeView(card.author.ifBlank { card.title }, url = avatar, size = 16.dp)
             MetaText(card.author, Modifier.weight(1f))
@@ -329,7 +329,7 @@ internal fun DramaPosterCard(card: MediaCard, cover: String, modifier: Modifier 
             topEnd = { PosterMetrics(card) },
             bottomEnd = episodeBadge(card)?.let { { ArtworkBadge(it) } },
         )
-        TitleText(card.title, lines = 1)
+        TitleText(card.title, lines = if (card.source.id == "xhs") 3 else 1)
         val meta = listOf(card.extraText("contentTypeLabel").ifEmpty { card.badge.takeIf { card.score.isNotEmpty() }.orEmpty() }, card.subtitle)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
