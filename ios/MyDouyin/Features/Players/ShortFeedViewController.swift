@@ -1222,6 +1222,7 @@ final class ShortFeedViewController: UIViewController {
                     // A card from 观看历史 or a shared link carries neither date nor region.
                     activeCell?.setAuthor(card.author, posted: session.card.postedText)
                     if !session.card.aiNotice.isEmpty { activeCell?.setAINotice(session.card.aiNotice) }
+                    activeCell?.setMix(DouyinMix(session: session)?.barTitle ?? "")
                 }
             }
             loadSubtitlesIfNeeded(session)
@@ -1557,6 +1558,16 @@ final class ShortFeedViewController: UIViewController {
     /// a 合集 card and a 私信 video (`live:`, `mix:`, `dmvideo:`) are not among the author's works.
     private func openCreator(of card: MediaCard) {
         router.openCreator(of: card, at: card.source == .douyin && !card.id.contains(":") ? card.id : "", from: self)
+    }
+
+    /// The comments of `card` with its 合集's episodes beside them, shown first where `atMix`; false when it is in none.
+    private func openMix(of card: MediaCard, atMix: Bool) -> Bool {
+        guard let session = pool.activeEngine?.state.session, session.card.id == card.id,
+              let mix = DouyinMix(session: session) else { return false }
+        router.openComments(for: card, mix: mix, atMix: atMix, onPick: { [weak self] episodes, index in
+            self?.playEpisode(at: index, of: episodes, in: mix)
+        }, from: self)
+        return true
     }
 
     /// Moves within the 合集 playing here; from any other feed it opens over it, so 返回 finds that feed where it was.
@@ -2546,15 +2557,11 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 }
                 self.router.openComments(for: card, episode: activeEp, defaultToEpisode: false, from: self)
             case .shortVideo:
-                guard let session = self.pool.activeEngine?.state.session, session.card.id == card.id,
-                      let mix = DouyinMix(session: session) else {
-                    self.router.openComments(for: card, from: self)
-                    return
-                }
-                self.router.openComments(for: card, mix: mix, onPick: { [weak self] episodes, index in
-                    self?.playEpisode(at: index, of: episodes, in: mix)
-                }, from: self)
+                if !self.openMix(of: card, atMix: false) { self.router.openComments(for: card, from: self) }
             }
+        }
+        cell.onOpenMix = { [weak self] in
+            _ = self?.openMix(of: card, atMix: true)
         }
         cell.onShare = { [weak self] anchorView in
             self?.presentShareActions(page, from: anchorView)
@@ -2966,6 +2973,9 @@ private final class ShortFeedCell: UICollectionViewCell {
     private var captionTexts: (original: String, chinese: String)?
     private var captionShowsOriginal = false
     private let aiNoticeLabel = UILabel()
+    var onOpenMix: (() -> Void)?
+    /// 合集 · 某某某 · 第3集 (#1687), which lists the episodes.
+    private let mixButton = UIButton(configuration: .filled())
     private let audioMetaLabel = UILabel()
 
     // Bottom compact quick-action drama control bar (#1304: play/pause, danmaku, settings, quality, speed, episodes)
@@ -3081,6 +3091,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         captionLabel.numberOfLines = 2
         captionExpandButton.isHidden = true
         setAINotice("")
+        setMix("")
         ambientPulseView.layer.removeAllAnimations()
         ambientPulseView.isHidden = true
         playerHost.subviews.forEach { $0.removeFromSuperview() }
@@ -3859,6 +3870,16 @@ private final class ShortFeedCell: UICollectionViewCell {
         aiNoticeLabel.isHidden = true
         captionStack.addArrangedSubview(aiNoticeLabel)
         captionStack.addArrangedSubview(audioMetaLabel)
+        mixButton.configuration?.baseBackgroundColor = UIColor.black.withAlphaComponent(0.36)
+        mixButton.configuration?.baseForegroundColor = .white
+        mixButton.configuration?.background.cornerRadius = 8
+        mixButton.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 10)
+        mixButton.configuration?.image = UIImage(systemName: "rectangle.stack.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+        mixButton.configuration?.imagePadding = 6
+        mixButton.configuration?.titleLineBreakMode = .byTruncatingMiddle // keeps the episode after a long name
+        mixButton.isHidden = true
+        mixButton.addAction(UIAction { [weak self] _ in self?.onOpenMix?() }, for: .touchUpInside)
+        captionStack.addArrangedSubview(mixButton)
         metaStack.setCustomSpacing(10, after: danmakuToggleButton)
         captionStack.setCustomSpacing(3, after: captionLabel)
 
@@ -4192,6 +4213,14 @@ private final class ShortFeedCell: UICollectionViewCell {
         guard aiNoticeLabel.text != notice else { return }
         aiNoticeLabel.text = notice
         aiNoticeLabel.isHidden = notice.isEmpty
+    }
+
+    /// The bar of the 合集 the video is in, gone for "".
+    func setMix(_ title: String) {
+        guard mixButton.accessibilityLabel != title else { return }
+        mixButton.accessibilityLabel = title
+        mixButton.configuration?.attributedTitle = AttributedString("\(title) ›", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 13, weight: .semibold)]))
+        mixButton.isHidden = title.isEmpty
     }
 
     func configureShortVideo(

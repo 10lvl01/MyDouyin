@@ -1632,7 +1632,7 @@ func (m *dyMode) Play(ctx context.Context, scope *PlayScope, req PlayRequest) (P
 		setCollection(&s, collection, ep)
 	} else if v.Mix.ID != "" {
 		// Let short-feed viewers opt in without fetching an entire series on every swipe.
-		s.Routes = []RouteRef{{ID: "mix:" + v.Mix.ID, Name: adaptFirst(v.Mix.Name, "合集")}}
+		s.Routes = []RouteRef{{ID: "mix:" + v.Mix.ID, Name: adaptFirst(v.Mix.Name, "合集"), Episode: v.Mix.Episode}}
 	}
 	resumeShort(m.e, ModeDouyin, &s)
 	s.Danmaku = DanmakuInfo{Supported: true, Mode: "vod", Endpoint: "/api/v1/danmaku?source=douyin&id=" + v.ID}

@@ -189,6 +189,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -316,7 +317,7 @@ internal fun mergeCommentPage(base: CommentPage, next: CommentPage): CommentPage
     return CommentPage(items = items, nextCursor = nextCursor, hasMore = hasMore)
 }
 
-enum class ShortDrawerTab(val label: String) { EPISODES("选集"), RELATED("相关作品"), COMMENTS("评论") }
+enum class ShortDrawerTab(val label: String) { EPISODES("选集"), RELATED("相关作品"), COMMENTS("评论"), MIX("合集") }
 
 data class DetailUi(
     val card: MediaCard,
@@ -2106,7 +2107,7 @@ class AppViewModel internal constructor(
             }
             return false
         }
-        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && (popPhoneRoute() || tvFolderBack())) return true
+        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && (popPhoneRoute() || leaveMixFeed() || tvFolderBack())) return true
         if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && remote == RemoteState.BrowseContent && backInsidePage()) return true
         val longLive = remote as? RemoteState.LongPlayer
         if (longLive != null && longLive.live && longLive.phase == LongPhase.Playing && playback.error != null && input.key == RemoteKey.OK) {
@@ -4641,6 +4642,43 @@ class AppViewModel internal constructor(
         if (episodeIndex != null && episodeIndex != playback.session?.currentEpisodeIndex) playEpisode(episodeIndex) else prefetchNext()
     }
 
+    internal suspend fun loadMix(mixId: String): Load<List<MediaCard>> {
+        val c = client ?: return Load.Loading
+        val res = runCatching { c.feed(Mode.DOUYIN, mixId).items }
+        currentCoroutineContext().ensureActive()
+        return res.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
+    }
+
+    /** The swipe player a 合集 was opened over, for back to return to. */
+    private var feedUnderMix: PhoneRoute.ShortFeed? = null
+
+    private fun mixFeedKey(mixId: String) = feedKey(Mode.DOUYIN, mixId)
+
+    /**
+     * Plays [cards], the 合集 [mixId] whole, from [index] on (#1687), swipes and 自动连播 stepping its episodes. A pick
+     * within it moves there; from any other feed it opens over that one, as on iOS.
+     */
+    internal fun playMixEpisode(mixId: String, cards: List<MediaCard>, index: Int) {
+        val key = mixFeedKey(mixId)
+        if (playbackQueue?.feedKey != key) feedUnderMix = coveredShortFeed()
+        playbackQueue = PlaybackQueue(cards, index, key)
+        playback.player?.repeatMode = Player.REPEAT_MODE_OFF
+        intent(UiIntent.PlayShort)
+        clearPrefetched()
+        playQueuedCard()
+    }
+
+    /** Back from a 合集 opened over the full-screen swipe player: that one again, where it was. */
+    private fun leaveMixFeed(): Boolean {
+        val under = feedUnderMix ?: return false
+        val inMix = playbackQueue?.feedKey?.startsWith(mixFeedKey("mix:")) == true
+        if (!inMix || (remote as? RemoteState.ShortFeed)?.phase != ShortPhase.FEED_PLAYING) return false
+        feedUnderMix = null
+        playbackQueue = under.queue
+        playQueuedCard(under.positionSec.takeIf { under.request != null }, under.request)
+        return true
+    }
+
     /**
      * Plays the Discover channel [feedKey]'s swipe feed in place (iOS embedded `ShortFeedViewController`),
      * from where it was last left; the tabs stay. [owner] is the composable showing it: the feed
@@ -5029,7 +5067,7 @@ class AppViewModel internal constructor(
             ShortDrawerTab.RELATED -> loadRelatedWorks()
             // The phone's comment sheet runs its own CommentsController: no second fetch here.
             ShortDrawerTab.COMMENTS -> if (!(touchRouting && inShortFeed) && (comments == null || comments?.load is Load.Failed)) loadComments()
-            ShortDrawerTab.EPISODES -> Unit
+            ShortDrawerTab.EPISODES, ShortDrawerTab.MIX -> Unit
         }
     }
 

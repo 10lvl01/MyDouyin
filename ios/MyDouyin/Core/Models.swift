@@ -686,6 +686,8 @@ struct PlayOptionItem: Hashable, Sendable {
     let id: String
     let label: String
     let active: Bool
+    /// On a 合集 route, the playing video's number in it, 0 for unknown (#1687).
+    var episode = 0
 }
 
 struct SubtitleTrackItem: Hashable, Sendable {

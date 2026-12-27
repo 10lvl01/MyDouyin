@@ -240,6 +240,21 @@ final class DouyinMix1389Tests: XCTestCase {
         XCTAssertNil(sheet.view.button(titled: "合集"))
     }
 
+    /// The bar under the caption names the 合集 and the episode, and opens its episodes at once (#1687).
+    func testTheBarUnderTheCaptionOpensTheEpisodes() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/play", 200, try await session(routes: #"[{"id":"mix:9","name":"长篇","episode":60}]"#))
+        MockURLProtocol.route("/api/v1/modes/douyin/comments", 200, Data(#"{"items":[],"total":0}"#.utf8))
+        MockURLProtocol.route("/api/v1/modes/douyin/feed", 200, Data(#"{"items":[{"source":"douyin","id":"ep60","title":"故事","extra":{"mixEpisode":60}}]}"#.utf8))
+        let feed = ShortFeedViewController(items: [harness.card("ep60")], store: harness.store, router: harness.router)
+        window = harness.show(feed)
+        func bar() -> UIButton? { feed.view.shown(UIButton.self).first { $0.accessibilityLabel == "合集 · 长篇 · 第60集" } }
+        await waitFor("the bar", in: window) { bar() != nil }
+        try XCTUnwrap(bar()).sendActions(for: .touchUpInside)
+        let sheet = try XCTUnwrap(feed.presentedViewController as? CommentsSheetController)
+        await waitFor("the episodes", in: window) { sheet.view.shows("第60集 · 正在播放") }
+    }
+
     func testMixTabListsEpisodesAtTheOnePlayingAndPlaysOnFromThePick() async throws {
         let harness = try DouyinHarness()
         MockURLProtocol.route("/api/v1/play", 200, try await session(routes: #"[{"id":"mix:9","name":"长篇"}]"#))

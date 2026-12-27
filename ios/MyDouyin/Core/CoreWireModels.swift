@@ -570,6 +570,7 @@ struct CoreRouteRef: Codable, Sendable, Hashable {
     @Lenient var id: String = ""
     @Lenient var name: String = ""
     @Lenient var active: Bool = false
+    @Lenient var episode: Int = 0
 }
 
 struct CoreSubtitle: Codable, Sendable, Hashable {

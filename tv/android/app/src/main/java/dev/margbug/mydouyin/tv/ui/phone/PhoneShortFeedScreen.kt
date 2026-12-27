@@ -100,6 +100,7 @@ import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.core.authorAvatarUrl
 import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
+import dev.margbug.mydouyin.tv.core.douyinMix
 import dev.margbug.mydouyin.tv.core.episodeIndex
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
@@ -1084,6 +1085,7 @@ private fun ShortBottomChrome(
                         if (session.aiNotice.isNotEmpty()) {
                             PhoneText(session.aiNotice, style = onVideo(PhoneTypography.meta.copy(fontSize = 12.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
                         }
+                        session.douyinMix?.let { MixBar(it) { host.openDrawer(ShortDrawerTab.MIX) } }
                     }
                 }
             }
@@ -1491,6 +1493,18 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
             vm.showToast("评论暂不可用")
             host.closeSheet()
         }
+        return
+    }
+    val mix = session.douyinMix
+    if (host.drawerTab == ShortDrawerTab.MIX && mix != null) {
+        PhoneMixSheet(
+            mix = mix,
+            // A collected 合集 played by its own card has the 合集's id.
+            playingId = session.episodes.getOrNull(session.currentEpisodeIndex)?.id ?: session.id,
+            load = { vm.loadMix(mix.id) },
+            onPick = { cards, index -> vm.playMixEpisode(mix.id, cards, index) },
+            onDismiss = host.closeSheet,
+        )
         return
     }
     val scope = rememberCoroutineScope()

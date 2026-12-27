@@ -28,8 +28,8 @@ protocol AppRouting: AnyObject {
     /// Plays a finished download with no network: audio in the audio player, else the long player.
     func openOfflineDownload(_ item: CoreDownloadItem, from presenter: UIViewController)
     func openComments(for card: MediaCard, episode: EpisodeItem?, defaultToEpisode: Bool, from presenter: UIViewController)
-    /// The comments of a video in `mix`, with the 合集 tab; `onPick` gets its episodes and the one tapped.
-    func openComments(for card: MediaCard, mix: DouyinMix, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController)
+    /// The comments of a video in `mix`, with the 合集 tab, open at it where `atMix`; `onPick` gets its episodes and the one tapped.
+    func openComments(for card: MediaCard, mix: DouyinMix, atMix: Bool, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController)
     func openCompanion(from presenter: UIViewController)
     func openDouyinDMs(from presenter: UIViewController)
     /// The accounts & proxy page; with a mode, its login methods open right away.
@@ -282,8 +282,8 @@ final class AppRouter: AppRouting {
         ), from: presenter)
     }
 
-    func openComments(for card: MediaCard, mix: DouyinMix, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController) {
-        presentComments(CommentsSheetController(card: card, store: store, mix: mix, onPickEpisode: onPick), from: presenter)
+    func openComments(for card: MediaCard, mix: DouyinMix, atMix: Bool, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController) {
+        presentComments(CommentsSheetController(card: card, store: store, mix: mix, opensMix: atMix, onPickEpisode: onPick), from: presenter)
     }
 
     private func presentComments(_ vc: CommentsSheetController, from presenter: UIViewController) {

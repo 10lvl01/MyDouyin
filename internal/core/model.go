@@ -325,6 +325,9 @@ type RouteRef struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Active bool   `json:"active"`
+	// Episode is the playing video's number in a 抖音 合集 it is not played
+	// from, 0 where Douyin gives none (#1687).
+	Episode int `json:"episode,omitempty"`
 	// Episodes lists an inactive route a client shows on its own, as Bili's
 	// 合集 beside 选集; the active route's are PlaySession.Episodes.
 	Episodes []Episode `json:"episodes,omitempty"`

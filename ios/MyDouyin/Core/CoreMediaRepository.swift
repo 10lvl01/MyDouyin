@@ -1029,7 +1029,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
             qualities: options(wire.qualities),
             audioQualities: options(wire.audioQualities),
             audioTracks: options(wire.audioTracks),
-            routes: wire.routes.map { PlayOptionItem(id: $0.id, label: $0.name, active: $0.active) },
+            routes: wire.routes.map { PlayOptionItem(id: $0.id, label: $0.name, active: $0.active, episode: $0.episode) },
             episodes: wire.episodes.map { episode in
                 EpisodeItem(
                     index: episode.index, id: episode.id, title: episode.title, durationSec: episode.durationSec,

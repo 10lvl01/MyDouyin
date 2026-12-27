@@ -45,6 +45,7 @@ final class CommentsSheetController: UIViewController {
         }
     }
     private var showsMix = false
+    private let opensMix: Bool
 
     private var activeScope: CommentScope
     private var scopes: [CommentScope: ScopeState] = [
@@ -134,12 +135,13 @@ final class CommentsSheetController: UIViewController {
 
     init(
         card: MediaCard, store: AppStore, episode: EpisodeItem? = nil, defaultToEpisode: Bool = false,
-        mix: DouyinMix? = nil, onPickEpisode: @escaping ([MediaCard], Int) -> Void = { _, _ in }
+        mix: DouyinMix? = nil, opensMix: Bool = false, onPickEpisode: @escaping ([MediaCard], Int) -> Void = { _, _ in }
     ) {
         self.card = card
         self.store = store
         self.episode = episode
         self.mix = mix
+        self.opensMix = opensMix
         self.onPickEpisode = onPickEpisode
         let hasEpisode = card.source == .hongguo && episode != nil && !(episode?.id.isEmpty ?? true)
         self.supportsEpisodeTab = hasEpisode
@@ -181,6 +183,7 @@ final class CommentsSheetController: UIViewController {
         loadEmotes()
         refreshBackground()
         loadPage(for: activeScope, reset: true)
+        if opensMix { setShowsMix(true) }
 
         observeUserInterfaceStyleChange { vc in
             vc.refreshHeaderChromeColors()

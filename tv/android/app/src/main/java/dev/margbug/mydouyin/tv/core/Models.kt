@@ -468,6 +468,8 @@ data class RouteOption(
     val id: String,
     val name: String = id,
     val active: Boolean = false,
+    /** The playing video's number in a 抖音 合集, 0 for unknown (#1687). */
+    val episode: Int = 0,
     /** An inactive route's list when the core sends it along, as Bili's 合集 beside 选集 (#699). */
     val episodes: List<Episode> = emptyList(),
 )
@@ -626,6 +628,15 @@ data class ProgressReport(
     val card: MediaCard,
     val episodeId: String = "",
 )
+
+/** The 抖音 合集 a video belongs to; its id is also the feed channel of its episodes. */
+internal val PlaySession.douyinMix: RouteOption?
+    get() = routes.firstOrNull { source == Mode.DOUYIN && it.id.startsWith("mix:") }
+        ?.let { if (it.active) it.copy(episode = currentEpisodeIndex + 1) else it }
+
+/** "合集 · 某某某 · 第3集", as iOS has it. */
+internal val RouteOption.mixLabel: String
+    get() = listOfNotNull("合集", name.takeIf { it != "合集" }, episode.takeIf { it > 0 }?.let { "第${it}集" }).joinToString(" · ")
 
 internal val PlaySession.isDouyinShortVideo: Boolean
     get() = source == Mode.DOUYIN && !isLive && episodes.size <= 1 && !id.startsWith("mix:")
