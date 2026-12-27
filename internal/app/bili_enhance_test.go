@@ -278,18 +278,17 @@ func TestBiliCardDislikeMuteTopicBlockUPSyncPersistenceAndManageUI(t *testing.T)
 		t.Fatal("popular feed toolbar should not show the count badge")
 	}
 
-	// 5. Verify dislike-filter.json persisted on disk. The management entry now lives in 我的, away from feed toolbars.
+	// 5. Verify dislike-filter.json persisted on disk. The management entry now lives in B站设置, away from feed toolbars.
 	filterPath := a.biliFilterPath(a.bili)
 	if raw, err := os.ReadFile(filterPath); err != nil || !strings.Contains(string(raw), "吵闹UP") || !strings.Contains(string(raw), "BV1app000001") {
 		t.Fatalf("dislike-filter.json missing expected entries: err=%v raw=%s", err, string(raw))
 	}
 
-	a.biliSelectRoot(biliRootMine)
-	waitUntil(t, a, tt, "mine management entry", func() bool {
-		return tt.HasText("历史记录") && tt.HasText("屏蔽管理 (2)")
-	})
+	a.openModeSettings(modeBili)
+	a.settingsQuery = "推荐与屏蔽管理"
+	tt.Frame()
 	if err := tt.Click("屏蔽管理 (2)"); err != nil {
-		t.Fatalf("open 屏蔽管理 from 我的: %v", err)
+		t.Fatalf("open 屏蔽管理 from 设置: %v", err)
 	}
 	tt.Frame()
 	if !tt.HasText("推荐与屏蔽管理") || !tt.HasText("吵闹UP") || !tt.HasText("频道:单机游戏") {

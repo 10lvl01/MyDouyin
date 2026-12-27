@@ -3094,6 +3094,16 @@ func (a *app) settingsModeSection(s *settingsUI, m appMode, isCurrent, collapsib
 			s.row("稍后再看播完移出", biliWatchLaterDropNote, func() {
 				ui.Switch(c.Key("biliWatchLaterDrop"), &a.settingsSave.biliWatchLaterDrop).Label(tl("稍后再看播完移出开关"))
 			})
+			s.row("推荐与屏蔽管理", "管理已拉黑的 UP 主与减少推荐的内容", func() {
+				b := a.ensureBili()
+				a.biliFilterManageButton(c, b, "settings")
+				if b != nil && b.filterOpen {
+					a.settingsOpen = false
+					if a.mode != modeBili {
+						a.switchMode(modeBili)
+					}
+				}
+			})
 			sponsorPill := onOff(a.sponsor.ready(), "已开启", "未开启")
 			s.disclosure("sponsor", "B 站空降助手", "按社区标注跳过广告、片头片尾，兼容 SponsorBlock 协议", sponsorPill, a.sponsor.ready(), &a.settingsSponsorOpen, func() {
 				a.sponsorRows(c, s.row, s.seg)

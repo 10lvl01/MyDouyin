@@ -777,7 +777,6 @@ func (a *app) biliMineView(c *ui.Context, b *biliApp) {
 			}
 			ui.Spacer(c)
 			ui.Row(c.Key("bili-mine-actions")).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-				a.biliFilterManageButton(c, b, "mine")
 				a.biliGridDensityBar(c, "mine")
 				rb := ui.ButtonBase(c.Key("bili-mine-refresh")).Height(30).PaddingX(12).Gap(5).Radius(6).
 					AlignItems(ui.Center).FocusRing(false).Label(tl("刷新"))

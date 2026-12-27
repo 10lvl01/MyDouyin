@@ -547,10 +547,16 @@ func (a *app) biliNewWindow() *biliWindow {
 	if sp <= 0 {
 		sp = 1
 	}
+	vol := a.volume
+	if a.platformVolumeMemory && a.startupVolPct == 0 {
+		if v, ok := a.platformVolumes[platformVolumeKeyForMode(modeBili)]; ok {
+			vol = max(0, min(a.maxVolume(), cleanVolume(v)))
+		}
+	}
 	bw := &biliWindow{
 		id:     b.nextWinID,
 		app:    a,
-		volume: a.initialPlatformVolume(modeBili, a.volume),
+		volume: vol,
 		muted:  a.muted,
 		speed:  sp,
 	}
