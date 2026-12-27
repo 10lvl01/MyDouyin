@@ -1107,7 +1107,7 @@ private fun WorkTile(card: MediaCard, ratio: Float, onClick: () -> Unit, onLongC
     val meta = listOfNotNull(likes, published.ifEmpty { null }).joinToString(" · ").ifEmpty { card.subtitle.ifEmpty { card.author } }
     val badge = when {
         card.isLive -> "LIVE"
-        card.badge.isNotEmpty() -> card.badge
+        card.coverBadge.isNotEmpty() -> card.coverBadge
         else -> null
     }
     val cover = LocalCoverUrl.current(card)
