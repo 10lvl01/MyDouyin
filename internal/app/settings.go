@@ -3555,7 +3555,7 @@ func (a *app) settingsWatchBody(s *settingsUI) {
 		s.row("封面快捷预览右键 / 中键放大", "开启后，在抖音封面快捷预览中右键单击切换窗口内铺满，中键单击切换系统全屏放大；滚轮缩放、拖拽平移与双击还原始终可用", func() {
 			ui.Switch(c.Key("dyCoverPreviewMouse"), &a.dyPreview.mouseZoom).Label(tl("封面快捷预览右键中键放大开关"))
 		})
-		s.row("播放画面鼠标滚轮", "抖音与 TikTok 播放画面上滚动滚轮的作用，左右分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动", func() {
+		s.row("播放画面鼠标滚轮", "抖音与 TikTok 播放画面上滚动滚轮的作用，左右或上下分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动", func() {
 			labels := make([]string, len(stageWheels))
 			for i, w := range stageWheels {
 				labels[i] = w.label

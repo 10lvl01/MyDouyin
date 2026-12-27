@@ -852,12 +852,14 @@ var enTextSettings = map[string]string{
 
 	// 播放画面鼠标滚轮 (#972)
 	"播放画面鼠标滚轮": "Mouse wheel on the video",
-	"抖音与 TikTok 播放画面上滚动滚轮的作用，左右分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动": "What turning the wheel over a Douyin or TikTok video does; the split choices divide the picture at its middle. Hold Alt while turning to do the other action for the moment. The comments and everything else outside the picture scroll as usual",
+	"抖音与 TikTok 播放画面上滚动滚轮的作用，左右或上下分控以画面中线为界；按住 Alt 滚动临时改为另一种操作，评论区等画面外的区域照常滚动": "What turning the wheel over a Douyin or TikTok video does; split choices divide the picture horizontally or vertically at its middle. Hold Alt while turning to do the other action for the moment. The comments and everything else outside the picture scroll as usual",
 	"播放画面鼠标滚轮选择":  "Mouse wheel action on the video",
 	"切换视频":        "Switch videos",
 	"调节音量":        "Change volume",
 	"左切视频 / 右调音量": "Left switches videos, right changes volume",
 	"左调音量 / 右切视频": "Left changes volume, right switches videos",
+	"上切视频 / 下调音量": "Top switches videos, bottom changes volume",
+	"上调音量 / 下切视频": "Top changes volume, bottom switches videos",
 
 	// 竖屏宽屏三栏布局 (#982)
 	"竖屏宽屏三栏布局": "Three columns for portrait videos",

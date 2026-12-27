@@ -2603,7 +2603,8 @@ func (a *app) stage(c *ui.Context, p *page) {
 	if p.idx < len(p.list) && !a.listen && !a.pipOn && (nativeVideoReady(p.list[p.idx].vp) || nativeVideoReady(a.clipPlayer(p.list[p.idx]))) {
 		box.Background(ui.Color{})
 	}
-	stageW := box.LayoutBounds().W // the wheel's halves (#972), in its own units as ev.X
+	stageBounds := box.LayoutBounds()
+	stageW, stageH := stageBounds.W, stageBounds.H // wheel split halves (#972, #1647), in ev's local units
 	box.HandleInput(func(ev ui.InputEvent) bool {
 		if a.windowWheel(ev) {
 			return true
@@ -2628,7 +2629,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 		}
 		// 播放画面鼠标滚轮 (#972): this half of the picture turns the sound,
 		// as the volume keys do, a trackpad's swipe smoothly.
-		if !sideways && a.stageWheel.volumeAt(ev.X, stageW, ev.Mods&ui.Alt != 0) {
+		if !sideways && a.stageWheel.volumeAtPoint(ev.X, stageW, ev.Y, stageH, ev.Mods&ui.Alt != 0) {
 			if d, ok := a.wheelVolume(ev); ok {
 				a.nudgeVolume(d)
 			}
