@@ -108,7 +108,14 @@ type danmakuStyle struct {
 	Stroke  string  // dmStrokeThick, dmStrokeThin, dmStrokeShadow, dmStrokeNone
 	Opacity float32 // group opacity (dmMinOpacity..1.0)
 	Area    float32 // display height fraction (dmMinArea..1.0)
+	// OffSubs keeps every comment above dmSubtitleShare: Area alone leaves
+	// the bottom-pinned ones at the picture's foot, on the subtitles (#1682).
+	OffSubs bool
 }
+
+// dmSubtitleShare is how much of the picture's height, from its foot,
+// 防挡字幕 leaves to subtitles: two lines of them, burnt in or drawn over it.
+const dmSubtitleShare = 0.2
 
 // The sliders' ends (#349): what 弹幕设置 offers past its old steps.
 const (
@@ -242,11 +249,19 @@ func (a *app) dmLaneCount(h float32) int {
 	if h <= 0 {
 		return max(2, int(math.Round(float64(dmLanes*2)*float64(st.Area))))
 	}
-	usable := h*st.Area - dmTop
+	usable := min(h*st.Area, a.dmFoot(h)) - dmTop
 	if usable <= 0 {
 		return 2
 	}
 	return max(2, int(usable)/max(1, a.dmLaneHeight()))
+}
+
+// dmFoot is how far down a picture h high the comments may reach.
+func (a *app) dmFoot(h float32) float32 {
+	if a.dmStyle.OffSubs {
+		return h * (1 - dmSubtitleShare)
+	}
+	return h
 }
 
 func dmChoiceLabels[T comparable](choices []dmChoice[T]) []string {
@@ -1226,7 +1241,7 @@ func flyDanmakuBulletsByRate[D any](a *app, f *dmField, list []D, key func(D) dm
 			}
 		}
 	}
-	laneH := a.dmLaneHeight()
+	laneH, foot := a.dmLaneHeight(), a.dmFoot(h)
 	fly := func(b dmBullet, mk any, l int, age time.Duration) {
 		d := dy.Danmaku{At: b.At, Text: b.Text}
 		mode := dmEffectiveMode(b.Mode)
@@ -1237,7 +1252,7 @@ func flyDanmakuBulletsByRate[D any](a *app, f *dmField, list []D, key func(D) dm
 					d:      d,
 					bullet: b,
 					x:      (w - tw) / 2,
-					y:      dmPinnedLaneY(mode, l, lanes, laneH, h),
+					y:      dmPinnedLaneY(mode, l, lanes, laneH, foot),
 					n:      1,
 				})
 			}
@@ -1267,7 +1282,7 @@ func flyDanmakuBulletsByRate[D any](a *app, f *dmField, list []D, key func(D) dm
 						d:      dy.Danmaku{At: c.bullet.At, Text: c.bullet.Text},
 						bullet: c.bullet,
 						x:      (w - a.danmakuWidth(c.bullet.Text, c.n)) / 2,
-						y:      dmPinnedLaneY(mode, c.lane, lanes, laneH, h),
+						y:      dmPinnedLaneY(mode, c.lane, lanes, laneH, foot),
 						n:      c.n,
 					})
 					kept = append(kept, c)
@@ -2190,6 +2205,13 @@ func (a *app) danmakuSettingsPanel(c *ui.Context, key string, open *bool) {
 				}
 			})
 		}
+		ui.Row(c.Key(key + "-subs")).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, tl("防挡字幕")).FontSize(11.5).FontWeight(boldWeight(600)).TextColor(vid.muted).Grow(1)
+			if dmToggle(c, key+"-off-subs", "底部留空", "弹幕防挡字幕", st.OffSubs).Clicked() {
+				st.OffSubs = !st.OffSubs
+				a.setDanmakuStyle(st)
+			}
+		})
 		ui.Column(c.Key(key + "-speed")).Gap(5).Children(func() {
 			dmSliderTitle(c, "速度", strconv.FormatFloat(st.Speed, 'f', -1, 64)+"x", nil)
 			if dmSlider(c, key+"-speed", "弹幕速度", &st.Speed, dmMinSpeed, dmMaxSpeed, 0.05) {
