@@ -145,9 +145,9 @@ internal fun phoneBrowseSections(
     hongguoList: Boolean,
 ): List<PhoneBrowseSection> {
     val result = mutableListOf<PhoneBrowseSection>()
-    // 追剧 → 出品方 lists those followed; elsewhere an account is no work.
-    val producers = mode == Mode.HONGGUO && tab.id == "track" && page.items.isNotEmpty() && page.items.all { it.isUserCard }
-    var items = if (producers) page.items else page.items.filterNot { it.isUserCard }
+    // 抖音 我的 → 关注的人 (#1658) and 红果 追剧 → 出品方 list those followed; elsewhere an account is no work.
+    val accounts = tab.kind == ChannelKind.MINE && page.items.isNotEmpty() && page.items.all { it.isUserCard }
+    var items = if (accounts) page.items else page.items.filterNot { it.isUserCard }
     val primary = channels.firstOrNull { !it.isImmersiveSwipe(mode) }?.id == tab.id
 
     fun hero(limit: Int) {
@@ -207,7 +207,7 @@ internal fun phoneBrowseSections(
             shelves()
             val title = when (tab.id) {
                 "rank" -> "完整榜单"
-                "track" -> if (producers) "关注的出品方" else "我的追剧单"
+                "track" -> if (accounts) "关注的出品方" else "我的追剧单"
                 else -> "全部剧场"
             }
             grid(title, if (hongguoList) PhoneCardStyle.HONGGUO_ROW else PhoneCardStyle.DRAMA_POSTER)

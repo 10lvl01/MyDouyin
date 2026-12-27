@@ -189,6 +189,19 @@ class PhoneBrowseUiTest {
         assertEquals(PhoneCardStyle.HONGGUO_ROW, rank.filterIsInstance<PhoneBrowseSection.Grid>().single().style)
     }
 
+    /** #1658: 我的 → 关注的人 is accounts only, which every other channel leaves out. */
+    @Test
+    fun douyinMineListsTheAccountsFollowed() {
+        val mine = ChannelTab("mine", "我的", ChannelKind.MINE)
+        val picks = ChannelTab("picks", "精选", ChannelKind.GRID)
+        val page = FeedPage(items = List(13) { MediaCard(Mode.DOUYIN, "user:sec$it", "创作者$it") })
+        fun shown(tab: ChannelTab) = phoneBrowseSections(Mode.DOUYIN, tab, listOf(picks, mine), page, 13, false)
+            .filterIsInstance<PhoneBrowseSection.Grid>().flatMap { it.items }
+
+        assertEquals(page.items, shown(mine))
+        assertTrue(shown(picks).isEmpty())
+    }
+
     @Test
     fun top10RanksRenrenByScoreAndNeedsMoreThanTenCards() {
         val tab = ChannelTab("hot", "热播", ChannelKind.GRID)
