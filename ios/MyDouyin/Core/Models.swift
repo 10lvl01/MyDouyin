@@ -388,6 +388,13 @@ struct CastMember: Hashable, Sendable {
     var followed: Bool
 }
 
+struct DetailProducer: Hashable, Sendable {
+    /// Leads a 出品方's author id, `producer:<name>`.
+    static let idPrefix = "producer:"
+    let id: String
+    let name: String
+}
+
 struct MediaDetailData: Hashable, Sendable {
     let card: MediaCard
     let seriesTitle: String
@@ -412,6 +419,8 @@ struct MediaDetailData: Hashable, Sendable {
     let comments: [CommentItem]
     /// A post's readable body (a plugin's photo note, a Bilibili article); nil for videos.
     var postBody: MediaPostBody? = nil
+    /// The 出品方 of a 红果 drama, whose page is a creator feed (#1651).
+    var producer: DetailProducer? = nil
 
     /// The card that plays `season`: this detail's own when the season is the one it describes.
     func card(for season: SeasonItem) -> MediaCard {
@@ -953,6 +962,11 @@ struct AppSettings: Hashable, Sendable {
     var biliAudioTier: String = "无损（跳过杜比）"
     /// 播放时携带 YouTube 登录态 (#1349).
     var youtubeSignedPlay: Bool = true
+    /// TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651).
+    var autoTranslate: Bool = false
+    static let translatedModes: Set<ModeID> = [.tiktok, .youtube]
+
+    func autoTranslates(_ mode: ModeID) -> Bool { autoTranslate && Self.translatedModes.contains(mode) }
     var skipLiveInShortFeed: Bool = false
     /// 抖音's top tabs left out, by channel ID; one always stays (#1342).
     var hiddenDouyinChannels: [String] = []

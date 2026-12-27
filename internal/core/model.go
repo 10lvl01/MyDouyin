@@ -251,10 +251,11 @@ type CommentLikeRequest struct {
 	Like      bool   `json:"like"`
 }
 
-// CommentTranslation is the body of POST /modes/{mode}/comments/translate, a
-// comment's text, and its answer, the text in Chinese.
+// CommentTranslation is the body of POST /modes/{mode}/comments/translate,
+// comments' or videos' texts, and its answer, each in Chinese: "" for one that
+// is Chinese already or that no provider translated.
 type CommentTranslation struct {
-	Text string `json:"text"`
+	Texts []string `json:"texts"`
 }
 
 type CommentReply struct {

@@ -589,14 +589,28 @@ func (c *Core) translateComment(r *http.Request) (any, error) {
 	if err := decodeBody(r, &req); err != nil {
 		return nil, err
 	}
-	text, err := tr.TranslateComment(r.Context(), req.Text)
+	out := CommentTranslation{Texts: make([]string, len(req.Texts))}
+	var at []int
+	var foreign []string
+	for i, text := range req.Texts {
+		if needsTranslation(text) {
+			at, foreign = append(at, i), append(foreign, text)
+		}
+	}
+	if len(foreign) == 0 {
+		return out, nil
+	}
+	translated, err := tr.TranslateTexts(r.Context(), foreign)
 	if err != nil {
 		return nil, err
 	}
-	if text == "" {
+	if strings.Join(translated, "") == "" {
 		return nil, ErrUpstream(errors.New("翻译服务暂不可用"))
 	}
-	return CommentTranslation{Text: text}, nil
+	for i, text := range translated {
+		out.Texts[at[i]] = text
+	}
+	return out, nil
 }
 
 func (c *Core) emotes(r *http.Request) (any, error) {

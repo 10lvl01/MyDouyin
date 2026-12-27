@@ -362,7 +362,9 @@
     "replyToReplyId": "r1"
   },
   "commentTranslation": {
-    "text": "讲得真透彻！"
+    "texts": [
+      "讲得真透彻！"
+    ]
   },
   "companionPeers": {
     "peers": [
@@ -1600,6 +1602,7 @@
     "pluginMarketURLs": [
       "https://plugins.example.com/index.json"
     ],
+    "autoTranslate": true,
     "refreshOnEnter": true,
     "biliSponsor": true,
     "biliSponsorServer": "https://bsb.example.com",

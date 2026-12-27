@@ -115,6 +115,7 @@ import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isPhotoNote
 import dev.margbug.mydouyin.tv.core.isHongguoReservation
 import dev.margbug.mydouyin.tv.core.isUserCard
+import dev.margbug.mydouyin.tv.core.producer
 import dev.margbug.mydouyin.tv.core.pickId
 import dev.margbug.mydouyin.tv.image.CoverImages
 import dev.margbug.mydouyin.tv.player.AudioLaneKind
@@ -3837,6 +3838,11 @@ class AppViewModel internal constructor(
                     if (ui.source == Mode.DOUYIN) {
                         feeds.remove(feedKey(Mode.DOUYIN, "mine"))
                     }
+                    // The drama its 出品方 was opened from says so as well on the way back.
+                    detail?.let { d ->
+                        val det = d.load.valueOrNull
+                        if (det?.card?.producer?.authorId == ui.authorId) detail = d.copy(load = Load.Ready(det.copy(followed = a.followed)))
+                    }
                     showToast(actionToast(ui.source, InteractAction.FOLLOW, a))
                 }
                 .onFailure { e ->
@@ -4826,6 +4832,20 @@ class AppViewModel internal constructor(
 
     /** Comment totals by [commentTargetId], for a play session that carries no count of its own (红果's). */
     val commentTotals = mutableStateMapOf<String, Long>()
+
+    /** 自动翻译's Chinese for the captions shown, by the original (#1651); one the core left alone is not here. */
+    val captionTranslations = mutableStateMapOf<String, String>()
+    private val askedCaptions = mutableSetOf<String>()
+
+    fun translateCaption(mode: Mode, text: String) {
+        val c = client ?: return
+        if (!askedCaptions.add(text)) return
+        viewModelScope.launch {
+            runCatching { c.translateTexts(mode, listOf(text)).firstOrNull().orEmpty() }
+                .onSuccess { if (it.isNotEmpty()) captionTranslations[text] = it }
+                .onFailure { askedCaptions -= text }
+        }
+    }
 
     /** Reads [s]'s comment total off the first page of its comments, once. */
     suspend fun loadCommentTotal(s: PlaySession) {

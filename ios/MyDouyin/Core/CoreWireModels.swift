@@ -469,9 +469,9 @@ struct CoreCommentLikeResult: Codable, Sendable, Hashable {
     @Lenient var liked: Bool = false
 }
 
-/// POST /api/v1/modes/{mode}/comments/translate: a comment's text, answered with the Chinese one.
+/// POST /api/v1/modes/{mode}/comments/translate: texts, answered in Chinese, "" for one that is already or could not be.
 struct CoreCommentTranslation: Codable, Sendable, Hashable {
-    var text: String
+    var texts: [String]
 }
 
 /// POST /api/v1/live/follows: a room link, share text or room number to follow (#1111).
@@ -1201,6 +1201,8 @@ struct CoreSettings: Codable, Sendable, Hashable {
     /// B站空降助手 (#1140): Core asks `biliSponsorServer`, a SponsorBlock-compatible server, for segments to skip.
     @Lenient var biliSponsor: Bool = false
     @Lenient var biliSponsorServer: String = ""
+    /// TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651).
+    @Lenient var autoTranslate: Bool = false
     @Lenient var hiddenModes: [ModeID] = []
     @Lenient var newModesDisabled: Bool = false
     @Lenient var knownModes: [ModeID] = []

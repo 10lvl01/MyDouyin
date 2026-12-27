@@ -2090,7 +2090,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                     empty = .noPluginSettings("尚未配置「\(mode.label)」或暂无内容\n点击下方「插件设置」配置服务器地址与连接信息")
                 }
             } else {
-                empty = .empty("这里还没有内容")
+                empty = .empty(mode == .hongguo && selectedFilter["track"] == "producers"
+                    ? "还没有关注的出品方\n在剧集详情页点出品方旁的「关注」" : "这里还没有内容")
             }
             result.append(.status(state.isLoading ? .loading : empty))
         } else if state.isLoading || state.hasMore {
@@ -2271,7 +2272,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 let gridTitle: String
                 switch channelId {
                 case "rank": gridTitle = "完整榜单"
-                case "track": gridTitle = "我的追剧单"
+                case "track": gridTitle = items.first?.destination == .creator ? "关注的出品方" : "我的追剧单"
                 default: gridTitle = "全部剧场"
                 }
                 if store.hongguoCompactList {

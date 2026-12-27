@@ -149,6 +149,9 @@ type Settings struct {
 	// PluginMarketURLs are plugin-market indexes merged over the official one,
 	// under the desktop's name for them; the companion sync brings the desktop's.
 	PluginMarketURLs []string `json:"pluginMarketURLs,omitempty"`
+	// AutoTranslate has the phones show TikTok's and YouTube's captions and
+	// comments in Chinese without a tap on each (#1651).
+	AutoTranslate bool `json:"autoTranslate"`
 	// RefreshOnEnter has 抖音, 红果短剧 and TikTok load anew each time one is
 	// switched to, instead of going on where it was left (#1154).
 	RefreshOnEnter bool `json:"refreshOnEnter"`

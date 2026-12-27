@@ -100,9 +100,11 @@ type Series struct {
 	ReleaseStatus ReleaseStatus
 	Author        string
 	AuthorID      string
-	Actors        []string
-	Tags          []string
-	ContentType   int
+	// Producer is the 出品方 (copyright), which only search results carry (#1651).
+	Producer    string
+	Actors      []string
+	Tags        []string
+	ContentType int
 	// FollowCount is how many people 追剧 the series (video_detail's
 	// followed_cnt); only series detail carries it, zero elsewhere.
 	FollowCount int64
@@ -343,6 +345,7 @@ type Person struct {
 	AvatarURL  string
 	Intro      string
 	WorksCount int
+	Followers  int64
 }
 
 type Page[T any] struct {
@@ -370,6 +373,9 @@ type Service interface {
 	SeriesRecommend(ctx context.Context, seriesID string) ([]Series, error)
 	Person(ctx context.Context, userID string) (Person, error)
 	PersonWorks(ctx context.Context, userID, cursor string) (Page[Series], error)
+	// ProducerWorks is a page of what the 出品方 called name put out, and on
+	// the first page its account, without a UserID when it has none.
+	ProducerWorks(ctx context.Context, name, cursor string) (Person, Page[Series], error)
 	ResolvePlayback(ctx context.Context, episodeID string) (Playback, error)
 	ListDanmaku(ctx context.Context, seriesID, episodeID string, startMs int64, cursor string) (DanmakuPage, error)
 	ListEpisodeComments(ctx context.Context, seriesID, episodeID, cursor string) (CommentPage, error)

@@ -82,6 +82,10 @@ type hongguoMode struct {
 	cloudSyncDone chan struct{}
 	cloudFavs     map[string]hg.Series
 	updates       map[string]hgUpdate // by series, for those followed (#1578)
+
+	producers       []hgFollowedProducer // newest first
+	producerOf      map[string]string    // by series, those opened
+	producerAvatars map[string]string    // by name, those opened
 }
 
 func newHongguoMode(e *env) (adapter, error) {
@@ -106,6 +110,10 @@ func newHongguoMode(e *env) (adapter, error) {
 		pendingUpload: map[string]hgPendingProgress{},
 		cloudFavs:     map[string]hg.Series{},
 		updates:       loadHGUpdates(e.profileDir),
+
+		producers:       loadHGProducers(e.profileDir),
+		producerOf:      map[string]string{},
+		producerAvatars: map[string]string{},
 	}
 	h.takeSyncedHistory() // what the desktop synced before 红果 opened
 	return h, nil
@@ -237,6 +245,9 @@ func (h *hongguoMode) Feed(ctx context.Context, q FeedQuery) (FeedPage, error) {
 	ch := q.Channel
 	if ch == "" {
 		ch = hgChRecommend
+	}
+	if name, ok := strings.CutPrefix(ch, "author:"+hgProducerPrefix); ok {
+		return h.producerFeed(ctx, name, q.Cursor)
 	}
 	if name, ok := hgDiscoverChannel[ch]; ok {
 		var p hg.Page[hg.Series]
@@ -566,7 +577,11 @@ func (h *hongguoMode) track(ctx context.Context, filter url.Values) (FeedPage, e
 	if signedIn {
 		options = append(options, FilterOption{Value: "reservations", Label: "我的预约"})
 	}
+	options = append(options, FilterOption{Value: "producers", Label: "出品方"})
 	out := FeedPage{Items: []MediaCard{}, Filters: []FilterGroup{{Key: "track", Label: "追剧", Options: options}}}
+	if tab == "" || tab == "favorites" || tab == "recent" {
+		out.Filters = append(out.Filters, hgStatusFilter)
+	}
 	var err error
 	switch tab {
 	case "", "favorites":
@@ -580,11 +595,25 @@ func (h *hongguoMode) track(ctx context.Context, filter url.Values) (FeedPage, e
 			return FeedPage{}, ErrNeedLogin("登录红果后查看预约")
 		}
 		out.Items, err = h.trackReservations(ctx)
+	case "producers":
+		out.Items = h.trackProducers()
 	default:
 		return FeedPage{}, errBadRequest("未知追剧标签：" + tab)
 	}
+	if status := filter.Get("status"); status == "unfinished" || status == "done" {
+		out.Items = slices.DeleteFunc(out.Items, func(c MediaCard) bool {
+			code := c.Extra["watchStatusCode"]
+			done := code == hgCoreStatusDone.code() || code == hgCoreStatusFollowed.code()
+			return done != (status == "done")
+		})
+	}
 	return out, hgError(err)
 }
+
+// hgStatusFilter is the desktop's 未看完 and 已看完 over 我的追剧 and 最近观看.
+var hgStatusFilter = FilterGroup{Key: "status", Label: "进度", Options: []FilterOption{
+	{Value: "all", Label: "全部"}, {Value: "unfinished", Label: "未看完"}, {Value: "done", Label: "已看完"},
+}}
 
 func (h *hongguoMode) trackFavorites(ctx context.Context, signedIn bool, sourceFilter string) ([]MediaCard, []FilterGroup, error) {
 	return h.trackFavoritesWithFold(ctx, signedIn, sourceFilter, false)
@@ -1197,11 +1226,12 @@ func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error)
 	// 相关 needs nothing of the account's history: it loads while that syncs,
 	// where a page opened 45 s after the last sync waited for both (#1122).
 	var (
-		related []MediaCard
-		seasons []hg.Season
+		related  []MediaCard
+		seasons  []hg.Season
+		producer string
 	)
 	if err == nil && !q.EpisodesOnly {
-		related, seasons = h.relatedWorks(ctx, s)
+		related, seasons, producer = h.relatedWorks(ctx, s)
 	} else if err == nil {
 		seasons = h.cachedSeasons(s.ID)
 	}
@@ -1234,6 +1264,10 @@ func (h *hongguoMode) Detail(ctx context.Context, q DetailQuery) (Detail, error)
 		d.Card.Episode, d.Card.ProgressSec = idx+1, d.ResumePositionSec
 	}
 	d.Related = related
+	if producer != "" {
+		d.Card.Extra["producer"] = map[string]any{"id": hgProducerPrefix + producer, "name": producer}
+		d.CanFollow, d.Followed = true, h.followsProducer(producer)
+	}
 	if len(seasons) >= 2 {
 		items := make([]map[string]any, 0, len(seasons))
 		var playableSeasons []struct {
@@ -1324,13 +1358,17 @@ func (h *hongguoMode) cacheSeasons(id string, seasons []hg.Season) {
 	}
 }
 
-func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) ([]MediaCard, []hg.Season) {
+func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) (related []MediaCard, seasons []hg.Season, producer string) {
 	preloaded, _ := h.seasons.get(s.ID)
 	rel := hg.ResolveRelated(ctx, h.svc, s, hg.RelatedOptions{
 		PreloadedSeasons: preloaded,
+		WithProducer:     true,
 		Timeout:          hg.DefaultRelatedTimeout,
 	})
 	h.cacheSeasons(s.ID, rel.Seasons)
+	if rel.Producer != "" {
+		h.noteProducer(s.ID, rel.Producer)
+	}
 	var out []MediaCard
 	for _, ad := range rel.OtherAdaptations() {
 		if ad.Kind == hg.AdaptationSeason {
@@ -1342,7 +1380,7 @@ func (h *hongguoMode) relatedWorks(ctx context.Context, s hg.Series) ([]MediaCar
 	for _, rec := range rel.Recommends {
 		out = append(out, h.card(rec))
 	}
-	return out, rel.Seasons
+	return out, rel.Seasons, rel.Producer
 }
 
 func (h *hongguoMode) seasonAdaptationCard(ad hg.Adaptation) MediaCard {
@@ -1901,8 +1939,12 @@ func (h *hongguoMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]Da
 }
 
 // Interact is 追剧 (collect): on this device, and on the account when signed
-// in, as the desktop's hgToggleFavorite and hgSyncFavorite.
+// in, as the desktop's hgToggleFavorite and hgSyncFavorite. A follow is of the
+// 出品方.
 func (h *hongguoMode) Interact(ctx context.Context, in Interaction) (PlayActions, error) {
+	if in.Action == "follow" {
+		return h.interactFollow(in)
+	}
 	if in.Action != "collect" {
 		return PlayActions{}, ErrUnsupported("红果只支持追剧")
 	}
@@ -1945,7 +1987,10 @@ func (h *hongguoMode) Interact(ctx context.Context, in Interaction) (PlayActions
 		}
 	}
 	_ = h.hist.SetUnfollowed(s.ID, !in.On)
-	return PlayActions{CanCollect: true, Collected: h.isFavorited(s.ID), FavoriteCount: s.FollowCount}, nil
+	return PlayActions{
+		CanCollect: true, Collected: h.isFavorited(s.ID), FavoriteCount: s.FollowCount,
+		Followed: h.followsProducer(h.knownProducer(s.ID)),
+	}, nil
 }
 
 // Progress upload and cloud-sync timing bounds (vars so tests can shorten them).

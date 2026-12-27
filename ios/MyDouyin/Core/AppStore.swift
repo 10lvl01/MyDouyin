@@ -1804,12 +1804,32 @@ final class AppStore {
     }
 
     /// Follows or unfollows a creator (POST /api/v1/play/interact with `follow`); returns the core's answer.
+    /// The 出品方 followed or not since the app started, for a drama's page to say so on the way back from theirs.
+    private(set) var producerFollows: [String: Bool] = [:]
+
     func setFollowing(_ on: Bool, source: ModeID, id: String, authorId: String) async throws -> Bool {
         guard !usesMockData else { return on }
         let actions = try await client().interact(CoreInteraction(
             source: source, id: id, authorId: authorId, action: .follow, on: on
         ))
+        if authorId.hasPrefix(DetailProducer.idPrefix) {
+            producerFollows[authorId] = actions.followed
+            notifyHongguoTrackChanged()
+        }
         return actions.followed
+    }
+
+    /// 自动翻译's Chinese for the captions shown, by the original; "" for one the core left alone.
+    private var captionTranslations: [String: String] = [:]
+
+    /// `text` in Chinese when 自动翻译 is on for `source` and the core has it; nil otherwise.
+    func autoTranslation(of text: String, source: ModeID) async -> String? {
+        guard settings.autoTranslates(source), !text.isEmpty else { return nil }
+        if captionTranslations[text] == nil, let repository = coreRepository,
+           let chinese = try? await repository.translateTexts([text], source: source).first {
+            captionTranslations[text] = chinese
+        }
+        return captionTranslations[text].flatMap { $0.isEmpty ? nil : $0 }
     }
 
     func isCollected(_ card: MediaCard) -> Bool {

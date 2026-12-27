@@ -964,6 +964,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                     ) { on -> set { it.copy(biliSponsor = on) } }
                 }
                 if (Mode.BILI !in hidden && s.biliSponsor) add { BiliSponsorEditor(vm) }
+                if (TranslatedModes.any { it !in hidden }) add {
+                    SettingsSwitchRow(
+                        PhoneIcons.Comment,
+                        "自动翻译",
+                        s.autoTranslate,
+                        subtitle = if (s.autoTranslate) "TikTok 和 YouTube 的标题与评论自动显示中文，可随时看原文" else "TikTok 和 YouTube 的评论需逐条点「翻译」",
+                    ) { on -> set { it.copy(autoTranslate = on) } }
+                }
                 if (Mode.YOUTUBE !in hidden) {
                     add {
                         SettingsValueRow(

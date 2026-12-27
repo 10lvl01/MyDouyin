@@ -744,9 +744,9 @@ data class CommentLikeRequest(val id: String, val commentId: String, val like: B
 @Serializable
 data class CommentLikeResult(val liked: Boolean = false)
 
-/** `POST /api/v1/modes/{mode}/comments/translate`: a comment's [text], answered with the Chinese one. */
+/** `POST /api/v1/modes/{mode}/comments/translate`: [texts], answered in Chinese, "" for one that is already or could not be. */
 @Serializable
-data class CommentTranslationText(val text: String)
+data class CommentTranslationTexts(val texts: List<String>)
 
 /** `GET /api/v1/modes/{mode}/emotes`: the comment emote panel's tabs. */
 @Serializable
@@ -964,6 +964,17 @@ val MediaCard.isPhotoNote: Boolean
 /** Creator identifier (`sec_uid` for Douyin) carried by a video, live, or user card. */
 val MediaCard.creatorAuthorId: String
     get() = authorId.ifEmpty { if (id.startsWith("user:")) id.removePrefix("user:") else "" }
+
+/** Leads the author id of a 红果 出品方, `producer:<name>`, whose page is a creator feed (#1651). */
+const val PRODUCER_AUTHOR_PREFIX = "producer:"
+
+/** The 出品方 a 红果 drama's detail names: a card its page opens from. */
+val MediaCard.producer: MediaCard?
+    get() = (extra["producer"] as? JsonObject)?.let { p ->
+        val id = p["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val name = p["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (id.isEmpty() || name.isEmpty()) null else MediaCard(source, "user:$id", title = name, author = name, authorId = id)
+    }
 
 /** What a plugin's site asks for to open the author's page (小红书's xsec_token); a plugin that sends one has author pages. */
 val MediaCard.authorToken: String
@@ -1447,6 +1458,8 @@ data class TvSettings(
     val pluginMarketURLs: List<String> = emptyList(),
     /** 抖音, 红果短剧 and TikTok load anew each time one is switched to, not where they were left (#1154). */
     val refreshOnEnter: Boolean = false,
+    /** TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651). */
+    val autoTranslate: Boolean = false,
     /** B站空降助手 (#1140): Core asks [biliSponsorServer], a SponsorBlock-compatible server, for the segments to skip. */
     val biliSponsor: Boolean = false,
     /** Empty until the user sets one: bsbsb.top stopped in 2026-12 (#1108). */

@@ -52,6 +52,9 @@ type RelatedOptions struct {
 	PreloadedSeasons []Season
 	// PreloadedRecommends avoids a redundant SeriesRecommend RPC when already loaded.
 	PreloadedRecommends []Series
+	// WithProducer finds the 出品方 of the series, with one more search when
+	// its title is not what the adaptations are searched by (#1651).
+	WithProducer bool
 	// Timeout bounds ResolveRelated when ctx has no shorter deadline.
 	// Defaults to DefaultRelatedTimeout when <= 0.
 	Timeout time.Duration
@@ -65,6 +68,7 @@ type RelatedWorks struct {
 	Adaptations []Adaptation
 	ComicRecs   []Series
 	Recommends  []Series
+	Producer    string
 }
 
 // OtherAdaptations returns Adaptations excluding the current series.
@@ -95,6 +99,7 @@ func (r RelatedWorks) Clone() RelatedWorks {
 		Adaptations: make([]Adaptation, len(r.Adaptations)),
 		ComicRecs:   cloneSeriesSlice(r.ComicRecs),
 		Recommends:  cloneSeriesSlice(r.Recommends),
+		Producer:    r.Producer,
 	}
 	for i, a := range r.Adaptations {
 		a.Series = cloneSeries(a.Series)
@@ -370,6 +375,7 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 		seasons         = slices.Clone(opts.PreloadedSeasons)
 		recommends      = slices.Clone(opts.PreloadedRecommends)
 		searchHits      []Series
+		titleHits       []Series
 		comicSearchHits []Series
 		wg              sync.WaitGroup
 	)
@@ -408,6 +414,12 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 				searchHits = page.Items
 			}
 		}()
+	}
+	if opts.WithProducer && s.Title != searchQuery {
+		wg.Go(func() {
+			page, _ := safeOptional(func() (Page[Series], error) { return svc.Search(rctx, s.Title, "", SearchAll) })
+			titleHits = page.Items
+		})
 	}
 	if opts.IncludeComicRecs && comicQuery != "" {
 		wg.Add(1)
@@ -605,7 +617,14 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 		outRecs = append(outRecs, rec)
 	}
 
+	producer := s.Producer
+	for _, hit := range slices.Concat(searchHits, titleHits) {
+		if hit.ID == s.ID {
+			producer = firstNonEmptyString(producer, hit.Producer)
+		}
+	}
 	return RelatedWorks{
+		Producer:    producer,
 		Novel:       novel,
 		Seasons:     seasons,
 		Adaptations: adaptations,

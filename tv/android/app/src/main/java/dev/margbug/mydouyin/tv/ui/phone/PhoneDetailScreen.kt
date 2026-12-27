@@ -89,6 +89,7 @@ import dev.margbug.mydouyin.tv.core.authorToken
 import dev.margbug.mydouyin.tv.core.creatorAuthorId
 import dev.margbug.mydouyin.tv.core.episodeLabel
 import dev.margbug.mydouyin.tv.core.hasSeason
+import dev.margbug.mydouyin.tv.core.producer
 import dev.margbug.mydouyin.tv.core.shortTitle
 import dev.margbug.mydouyin.tv.image.downloadCover
 import dev.margbug.mydouyin.tv.player.shareIntent
@@ -421,7 +422,8 @@ internal fun PhoneDetailScreen(
     val relatedCards = related.filter { rel ->
         rel !== novel && !(seasons.size > 1 && (rel.isSeasonAdaptation() || seasons.any { it.id == rel.id }))
     }
-    val studio = baseCard.author.ifEmpty { vm.modeInfo(source).label }
+    val producer = baseCard.producer
+    val studio = producer?.title ?: baseCard.author.ifEmpty { vm.modeInfo(source).label }
     val yearArea = listOf(baseDet?.year.orEmpty(), baseDet?.area.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
     val commentLabel = if (book) "书评" else "剧评"
     val canDownload = !activeCard.isLive && source != Mode.LIVE && source != Mode.FANQIE && !comic
@@ -544,6 +546,7 @@ internal fun PhoneDetailScreen(
     val followLabel = when {
         baseDet == null || !baseDet.canFollow -> null
         source == Mode.LIVE -> if (baseDet.followed) "已关注" else "关注主播"
+        producer != null -> if (baseDet.followed) "已关注" else "关注"
         else -> if (baseDet.followed) "已追剧" else "追剧"
     }
     val toggleCollect = {
@@ -613,8 +616,8 @@ internal fun PhoneDetailScreen(
                         seed = "${source.id}/${activeCard.id}",
                         height = HeroStageHeight + with(density) { stretchPx.toDp() },
                         canvas = canvas,
-                        eyebrow = listOfNotNull(studio, seasons.size.takeIf { it > 1 }?.let { "更新至 $it 季" }).joinToString(" · "),
-                        onStudio = if (baseCard.creatorAuthorId.isNotEmpty()) ({ vm.openCreator(baseCard) }) else null,
+                        eyebrow = listOfNotNull(if (producer != null) "出品方 $studio" else studio, seasons.size.takeIf { it > 1 }?.let { "更新至 $it 季" }).joinToString(" · "),
+                        onStudio = (producer ?: baseCard.takeIf { it.creatorAuthorId.isNotEmpty() })?.let { { vm.openCreator(it) } },
                         followLabel = followLabel,
                         followed = baseDet?.followed == true,
                         onFollow = toggleFollow,

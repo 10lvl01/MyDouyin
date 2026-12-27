@@ -75,7 +75,8 @@ func portableSettings(s Settings) map[string]any {
 		"hongguoResolution": s.HongguoResolution, "youtubeQuality": s.YouTubeQuality, "youtubeSignedPlay": s.YouTubeSignedPlay, "biliAudioQuality": s.BiliAudioQuality,
 		"tapToPause": s.TapToPause, "doubleTapLike": s.DoubleTapLike, "doubleTapSeek": s.DoubleTapSeek,
 		"backgroundPlayback": s.BackgroundPlayback, "incognito": s.Incognito, "refreshOnEnter": s.RefreshOnEnter,
-		"biliSponsor": s.BiliSponsor,
+		"autoTranslate": s.AutoTranslate,
+		"biliSponsor":   s.BiliSponsor,
 	}
 }
 

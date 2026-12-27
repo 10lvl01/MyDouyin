@@ -195,6 +195,9 @@ final class MediaDetailViewController: UIViewController {
         detail.seriesTitle.isEmpty ? card.title : detail.seriesTitle
     }
 
+    /// 红果's only follow is of the 出品方, which a few dramas do not name.
+    private var canFollowStudio: Bool { card.source != .hongguo || detail.producer != nil }
+
     private var resolvedStudioName: String {
         detail.studioName.isEmpty ? card.source.label : detail.studioName
     }
@@ -483,6 +486,11 @@ final class MediaDetailViewController: UIViewController {
         navigationController?.setNavigationBarHidden(false, animated: animated)
         applyDarkNavBarTint()
         setNeedsStatusBarAppearanceUpdate()
+        if let producer = detail.producer, let followed = store.producerFollows[producer.id], followed != isStudioFollowed {
+            isStudioFollowed = followed
+            refreshStudioFollowState()
+            refreshMoreMenu()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -683,18 +691,21 @@ final class MediaDetailViewController: UIViewController {
                 self?.didTapCollect()
             },
             UIAction(
-                title: isStudioFollowed ? "取消关注 \(resolvedStudioName)" : "关注 \(resolvedStudioName)",
-                image: UIImage(systemName: isStudioFollowed ? "person.badge.minus" : "person.badge.plus")
-            ) { [weak self] _ in
-                self?.didTapStudioFollow()
-            },
-            UIAction(
                 title: "查看\(reviewNoun)",
                 image: UIImage(systemName: "bubble.right")
             ) { [weak self] _ in
                 self?.didTapComments()
             },
         ]
+
+        if canFollowStudio {
+            actions.insert(UIAction(
+                title: isStudioFollowed ? "取消关注 \(resolvedStudioName)" : "关注 \(resolvedStudioName)",
+                image: UIImage(systemName: isStudioFollowed ? "person.badge.minus" : "person.badge.plus")
+            ) { [weak self] _ in
+                self?.didTapStudioFollow()
+            }, at: 1)
+        }
 
         if canDownload {
             actions.append(UIAction(title: "离线下载", image: UIImage(systemName: "arrow.down.to.line")) { [weak self] _ in
@@ -897,6 +908,7 @@ final class MediaDetailViewController: UIViewController {
         studioFollowButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         studioFollowButton.addTarget(self, action: #selector(didTapStudioFollow), for: .touchUpInside)
 
+        eyebrowMetaLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapProducer)))
         eyebrowRow.addArrangedSubview(eyebrowMetaLabel)
         eyebrowRow.addArrangedSubview(eyebrowDotLabel)
         eyebrowRow.addArrangedSubview(studioFollowButton)
@@ -1511,7 +1523,7 @@ final class MediaDetailViewController: UIViewController {
         var eyebrowParts: [String] = []
         let studio = resolvedStudioName
         if !studio.isEmpty {
-            eyebrowParts.append(studio)
+            eyebrowParts.append(detail.producer == nil ? studio : "出品方 \(studio)")
         }
         if !detail.seriesMeta.isEmpty && !eyebrowParts.contains(detail.seriesMeta) {
             eyebrowParts.append(detail.seriesMeta)
@@ -1520,7 +1532,10 @@ final class MediaDetailViewController: UIViewController {
         let joinedEyebrow = eyebrowParts.joined(separator: " · ")
         eyebrowMetaLabel.text = joinedEyebrow
         eyebrowMetaLabel.isHidden = joinedEyebrow.isEmpty
-        eyebrowDotLabel.isHidden = joinedEyebrow.isEmpty
+        eyebrowDotLabel.isHidden = joinedEyebrow.isEmpty || !canFollowStudio
+        studioFollowButton.isHidden = !canFollowStudio
+        eyebrowMetaLabel.isUserInteractionEnabled = detail.producer != nil
+        eyebrowMetaLabel.accessibilityTraits = detail.producer == nil ? .staticText : .button
     }
 
     private func rebuildSeasonTabs() {
@@ -2460,6 +2475,11 @@ final class MediaDetailViewController: UIViewController {
     }
 
     /// Follows the uploader in the platform account; the button flips at once and back on a refusal.
+    @objc private func didTapProducer() {
+        guard let producer = detail.producer else { return }
+        router.openCreator(authorId: producer.id, name: producer.name, source: card.source, from: self)
+    }
+
     @objc private func didTapStudioFollow() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let wanted = !isStudioFollowed
@@ -2471,7 +2491,7 @@ final class MediaDetailViewController: UIViewController {
             do {
                 self.isStudioFollowed = try await self.store.setFollowing(
                     wanted, source: self.card.source,
-                    id: self.card.id, authorId: self.card.authorId
+                    id: self.card.id, authorId: self.detail.producer?.id ?? self.card.authorId
                 )
                 ToastPresenter.show(wanted ? "已关注 \(self.resolvedStudioName)" : "已取消关注 \(self.resolvedStudioName)", in: self)
             } catch {

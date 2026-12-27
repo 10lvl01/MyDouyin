@@ -1905,6 +1905,16 @@ final class ShortFeedViewController: UIViewController {
         applyLayoutInsetsToVisibleCells()
     }
 
+    /// 自动翻译 (#1651): the caption turns Chinese in place once that is here.
+    private func translateCaption(of card: MediaCard, at indexPath: IndexPath) {
+        guard !card.source.player.hidesTitle, store.settings.autoTranslates(card.source) else { return }
+        Task { [weak self] in
+            guard let self, let chinese = await self.store.autoTranslation(of: card.title, source: card.source),
+                  let cell = self.collectionView.cellForItem(at: indexPath) as? ShortFeedCell else { return }
+            cell.translateCaption(title: card.title, chinese: chinese)
+        }
+    }
+
     @objc private func handleSettingsDidChange() {
         updatePoolViewportOrientation()
         pool.applySettings()
@@ -2329,6 +2339,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                     showDanmakuToggle: card.source == .douyin && !card.isPhotoPost,
                     danmakuEnabled: store.settings.danmakuEnabled
                 )
+                translateCaption(of: card, at: indexPath)
             }
 
             cell.onToggleLike = { [weak self, weak cell] forcedLike in
@@ -2927,6 +2938,10 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let dramaTitleLabel = UILabel()
     private let captionLabel = UILabel()
     private let captionExpandButton = UIButton(type: .custom)
+    /// 查看原文 / 查看译文 under a caption 自动翻译 put into Chinese (#1651).
+    private let captionTranslateButton = UIButton(type: .custom)
+    private var captionTexts: (original: String, chinese: String)?
+    private var captionShowsOriginal = false
     private let audioMetaLabel = UILabel()
 
     // Bottom compact quick-action drama control bar (#1304: play/pause, danmaku, settings, quality, speed, episodes)
@@ -3799,6 +3814,15 @@ private final class ShortFeedCell: UICollectionViewCell {
         metaStack.addArrangedSubview(dramaTitleLabel)
         metaStack.addArrangedSubview(captionLabel)
         metaStack.addArrangedSubview(captionExpandButton)
+        captionTranslateButton.titleLabel?.font = .systemFont(ofSize: 12, weight: .medium)
+        captionTranslateButton.setTitleColor(UIColor(white: 1.0, alpha: 0.76), for: .normal)
+        captionTranslateButton.contentHorizontalAlignment = .leading
+        captionTranslateButton.isHidden = true
+        captionTranslateButton.addAction(UIAction { [weak self] _ in
+            self?.captionShowsOriginal.toggle()
+            self?.showTranslatedCaption()
+        }, for: .touchUpInside)
+        metaStack.addArrangedSubview(captionTranslateButton)
         metaStack.addArrangedSubview(audioMetaLabel)
         metaStack.setCustomSpacing(10, after: danmakuToggleButton)
         metaStack.setCustomSpacing(3, after: captionLabel)
@@ -4194,20 +4218,9 @@ private final class ShortFeedCell: UICollectionViewCell {
             let title = card.source.player.hidesTitle ? "" : card.title
             fullCaption = [title, card.subtitle].filter { !$0.isEmpty }.joined(separator: "  ")
         }
-        let para = NSMutableParagraphStyle()
-        para.lineSpacing = 2.5
-        captionLabel.attributedText = NSAttributedString(
-            string: fullCaption,
-            attributes: [
-                .font: UIFont.systemFont(ofSize: 14.5, weight: .regular),
-                .foregroundColor: UIColor(white: 1.0, alpha: 0.94),
-                .paragraphStyle: para,
-                .shadow: Self.textShadow,
-            ]
-        )
-        captionLabel.numberOfLines = 2
-        canExpandCaption = fullCaption.count > 34
-        refreshCaptionExpandButton()
+        captionTexts = nil
+        captionTranslateButton.isHidden = true
+        showCaption(fullCaption)
 
         var metaTags: [String] = []
         if card.source == .tiktok && showBilingualCaption {
@@ -4747,6 +4760,39 @@ private final class ShortFeedCell: UICollectionViewCell {
         } else {
             updates()
         }
+    }
+
+    private func showCaption(_ text: String) {
+        let para = NSMutableParagraphStyle()
+        para.lineSpacing = 2.5
+        captionLabel.attributedText = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: UIFont.systemFont(ofSize: 14.5, weight: .regular),
+                .foregroundColor: UIColor(white: 1.0, alpha: 0.94),
+                .paragraphStyle: para,
+                .shadow: Self.textShadow,
+            ]
+        )
+        isCaptionExpanded = false
+        captionLabel.numberOfLines = 2
+        canExpandCaption = text.count > 34
+        refreshCaptionExpandButton()
+    }
+
+    /// Puts `chinese` in the place of `title` in the caption shown, with a way back.
+    func translateCaption(title: String, chinese: String) {
+        guard let original = captionLabel.attributedText?.string, original.contains(title) else { return }
+        captionTexts = (original, original.replacingOccurrences(of: title, with: chinese))
+        captionShowsOriginal = false
+        showTranslatedCaption()
+    }
+
+    private func showTranslatedCaption() {
+        guard let captionTexts else { return }
+        showCaption(captionShowsOriginal ? captionTexts.original : captionTexts.chinese)
+        captionTranslateButton.setTitle(captionShowsOriginal ? "查看译文" : "已自动翻译 · 查看原文", for: .normal)
+        captionTranslateButton.isHidden = false
     }
 
     private func refreshCaptionExpandButton() {

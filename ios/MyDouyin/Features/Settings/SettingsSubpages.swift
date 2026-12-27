@@ -841,6 +841,7 @@ final class AccountAndProxyViewController: UIViewController {
         case tiktokRegion
         case preferredQuality
         case biliAudioTier
+        case autoTranslate
         case youtubeSignedPlay
     }
 
@@ -1258,6 +1259,19 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                     self?.store.settings.youtubeSignedPlay = isOn
                 }
                 return cell
+
+            case .autoTranslate:
+                let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+                cell.configure(
+                    symbol: "character.bubble",
+                    badgeColor: Theme.accent(for: .tiktok),
+                    title: "自动翻译",
+                    subtitle: s.autoTranslate ? "TikTok 和 YouTube 的标题与评论自动显示中文，可随时看原文" : "TikTok 和 YouTube 的评论需逐条点「翻译」",
+                    isOn: s.autoTranslate
+                ) { [weak self] isOn in
+                    self?.store.settings.autoTranslate = isOn
+                }
+                return cell
             }
 
         case .douyin:
@@ -1343,7 +1357,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                 presentQualityPicker(from: indexPath)
             case .biliAudioTier:
                 presentBiliAudioTierPicker(from: indexPath)
-            case .tvboxProxy, .tvboxDisk, .youtubeSignedPlay:
+            case .tvboxProxy, .tvboxDisk, .youtubeSignedPlay, .autoTranslate:
                 break
             }
 

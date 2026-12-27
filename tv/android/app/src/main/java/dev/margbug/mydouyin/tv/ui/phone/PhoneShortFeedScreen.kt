@@ -1069,7 +1069,9 @@ private fun ShortBottomChrome(
                                 }
                             }
                         }
-                        if (!vm.modeInfo(session.source).player.hidesTitle) ExpandableCaption(session.title.ifBlank { card?.title.orEmpty() })
+                        if (!vm.modeInfo(session.source).player.hidesTitle) {
+                            AutoTranslated(vm, session.source, session.title.ifBlank { card?.title.orEmpty() }, onVideo(PhoneTypography.meta)) { ExpandableCaption(it) }
+                        }
                         if (session.description.isNotBlank()) {
                             ShortDescriptionExpandable(vm, session.sessionId, session.description)
                         }
@@ -1484,7 +1486,7 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
     }
     val scope = rememberCoroutineScope()
     val target = remember(session.sessionId, session.currentEpisodeIndex) { commentTargetFor(session) }
-    val controller = remember(target, core) { CommentsController(core, scope, target, onMessage = { vm.showToast(it) }) }
+    val controller = remember(target, core) { vm.commentsController(core, scope, target) }
     // #983: sideways swipes over Douyin's comments, the left one to the author's page as the avatar opens it.
     val swipe = if (session.source == Mode.DOUYIN && vm.commentSwipeGestures) {
         CommentSwipe(if (canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null)
