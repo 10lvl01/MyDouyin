@@ -178,6 +178,8 @@ final class AppStore {
     /// Each mode's login state and the ways it can sign in, from GET /api/v1/auth/status.
     private(set) var authStates: [ModeID: CoreAuthState] = [:]
     private(set) var watchHistory: [MediaCard] = []
+    /// The episode the full player was last at in each 红果 drama, by card ID: 刷剧 plays on from it (#1654).
+    var dramaEpisodeLeft: [String: Int] = [:]
     private(set) var collections: [MediaCard] = []
     /// 本地收藏: the works of the sites with no collect of their own (#1586).
     private(set) var bookmarks: [MediaCard] = []

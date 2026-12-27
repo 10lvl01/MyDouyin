@@ -206,6 +206,30 @@ final class FeatureContractTests: XCTestCase {
         XCTAssertTrue(MockURLProtocol.captured(path: "/api/v1/modes/hongguo/detail").isEmpty)
     }
 
+    /// #1654: back from the full player, 刷剧 goes on at the episode the drama was left at.
+    @MainActor
+    func testTheDramaFeedPlaysOnAtTheEpisodeTheFullPlayerWasLeftAt() async throws {
+        let (store, router, _, window) = try dramaPlayer()
+        defer { window.isHidden = true; MockURLProtocol.reset() }
+        let drama = card(.hongguo, id: "71001", totalEpisodes: 6)
+        let detail = try XCTUnwrap(store.coreRepository).detail(
+            try CoreJSON.decoder().decode(CoreDetail.self, from: dramaDetailJSON("71001"))
+        )
+        let feed = ShortFeedViewController(items: [drama], kind: .dramaRecommend, embedded: true, store: store, router: router)
+        window.rootViewController = feed
+        try await waitUntil { try playRequests().contains { $0 == ("71001", 0, "") } }
+
+        router.openDramaBinge(card: drama, detail: detail, episodeIndex: 1, from: feed)
+        try await waitUntil { try playRequests().contains { $0.2 == "71001-e1" } }
+        let player = try XCTUnwrap(feed.presentedViewController as? ShortFeedViewController)
+        player.scrollToPage(2, animated: false)
+        player.dismiss(animated: false)
+
+        try await waitUntil { try playRequests().contains { $0 == ("71001", 2, "") } }
+        let played = try playRequests()
+        XCTAssertTrue(played.contains { $0 == ("71001", 2, "") }, "the feed plays episode 3: \(played)")
+    }
+
     private func card(
         _ source: ModeID, id: String = "1", episode: Int = 0, totalEpisodes: Int = 0, extra: [String: JSONValue] = [:]
     ) -> MediaCard {

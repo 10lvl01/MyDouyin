@@ -4530,6 +4530,7 @@ class AppViewModel internal constructor(
 
     private fun advanceToNextCard(previous: PlaySession, next: MediaCard, inShortFeed: Boolean, seasonTransition: Boolean) {
         syncDetailForSeriesSwitch(previous, next)
+        syncFeedEpisode(previous)
         if (seasonTransition && next.source == Mode.HONGGUO) {
             val label = next.badge.ifBlank { next.title }.ifBlank { "下一季" }
             showToast("已自动连播下一季：$label")

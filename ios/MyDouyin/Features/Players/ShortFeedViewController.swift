@@ -498,6 +498,12 @@ final class ShortFeedViewController: UIViewController {
         applyLayoutInsetsToVisibleCells()
         if pages.indices.contains(currentIndex) {
             store.recordHistory(pages[currentIndex].card)
+            // The full player went on to another episode of this drama (#1654).
+            let entry = makePoolEntry(for: pages[currentIndex])
+            if entry.request != poolEntries[currentIndex].request {
+                closePlayback()
+                poolEntries[currentIndex] = entry
+            }
         }
         if playingIndex == currentIndex {
             if pausedByIndex[currentIndex] != true { pool.resumeActive() }
@@ -1090,8 +1096,10 @@ final class ShortFeedViewController: UIViewController {
 
     private func playbackRequest(for page: PageItem) -> PlaybackRequest {
         switch page {
-        case .shortVideo(let card), .dramaRecommend(let card):
+        case .shortVideo(let card):
             return PlaybackRequest(card: card)
+        case .dramaRecommend(let card):
+            return PlaybackRequest(card: card, episodeIndex: store.dramaEpisodeLeft[card.id] ?? 0)
         case .dramaBingeEpisode(let card, let detail, let episode, _, _):
             let activeRouteId = detail.routes.first(where: { $0.id == detail.resumeRouteId })?.id ?? detail.routes.first?.id ?? ""
             return PlaybackRequest(card: card, routeId: activeRouteId, episodeIndex: episode.index, episodeId: episode.id)
@@ -1108,6 +1116,9 @@ final class ShortFeedViewController: UIViewController {
         guard isViewLoaded, isVisible, !isAwaitingBingeDetail, pages.indices.contains(currentIndex) else { return }
         guard playingIndex != currentIndex else { return }
         playingIndex = currentIndex
+        if case .dramaBingeEpisode(let card, _, let episode, _, _) = pages[currentIndex] {
+            store.dramaEpisodeLeft[card.id] = episode.index
+        }
         subtitleTask?.cancel()
         subtitleTrack = nil
         loadedSubtitleSession = ""
@@ -2057,16 +2068,11 @@ final class ShortFeedViewController: UIViewController {
     }
 
     private func download(_ page: PageItem) {
-        var episodeIndex = 0
-        var episodeId = ""
-        if case .dramaBingeEpisode(_, _, let episode, _, _) = page {
-            episodeIndex = episode.index
-            episodeId = episode.id
-        }
+        let request = playbackRequest(for: page)
         let card = page.card
         Task { [weak self] in
             do {
-                try await self?.store.enqueueDownload(for: card, episodeIndex: episodeIndex, episodeId: episodeId)
+                try await self?.store.enqueueDownload(for: card, episodeIndex: request.episodeIndex, episodeId: request.episodeId)
                 guard let self else { return }
                 ToastPresenter.show("已加入离线下载", in: self)
             } catch {
@@ -2406,7 +2412,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 guard let self else { return }
                 self.withDetail(for: card) { [weak self] detail in
                     guard let self else { return }
-                    self.presentEpisodeSheet(for: card, detail: detail, activeEpisodeIndex: 0) { [weak self] pickedCard, pickedDetail, pickedEpisode in
+                    self.presentEpisodeSheet(for: card, detail: detail, activeEpisodeIndex: self.playbackRequest(for: page).episodeIndex) { [weak self] pickedCard, pickedDetail, pickedEpisode in
                         guard let self else { return }
                         self.router.openDramaBinge(card: pickedCard, detail: pickedDetail ?? detail, episodeIndex: pickedEpisode, from: self)
                     }
