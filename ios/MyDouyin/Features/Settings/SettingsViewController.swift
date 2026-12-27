@@ -38,6 +38,7 @@ final class SettingsViewController: UIViewController {
         case launchPage
         case ambientGlow
         case shortVideoScale
+        case shortCaption
     }
 
     private enum PlaybackRow: Int, CaseIterable {
@@ -671,6 +672,24 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 }
                 return cell
 
+            case .shortCaption:
+                let cell = tableView.dequeueReusableCell(
+                    withIdentifier: SettingsSwitchCell.reuseId,
+                    for: indexPath
+                ) as! SettingsSwitchCell
+                cell.configure(
+                    symbol: "text.badge.minus",
+                    badgeColor: SettingsPalette.slate,
+                    title: "隐藏短视频作者与标题",
+                    subtitle: "不挡画面和字幕，右侧点赞评论栏保留",
+                    isOn: store.settings.hidesShortCaption
+                ) { [weak self] isOn in
+                    self?.mutateSettingsWithoutReload {
+                        self?.store.settings.hidesShortCaption = isOn
+                    }
+                }
+                return cell
+
             case .shortVideoScale:
                 let cell = tableView.dequeueReusableCell(
                     withIdentifier: SettingsValueCell.reuseId,
@@ -954,7 +973,7 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 presentLaunchPageModePicker(from: indexPath)
             case .shortVideoScale:
                 presentVideoScalePicker(from: indexPath)
-            case .ambientGlow:
+            case .ambientGlow, .shortCaption:
                 break
             }
 

@@ -1537,6 +1537,8 @@ private fun moreActions(
     onAutoplayNext = { enabled -> vm.updateSettings { it.copy(autoplayNext = enabled) } },
     progressHidden = vm.hongguoProgressHidden.takeIf { session.source == Mode.HONGGUO },
     onProgressHidden = vm::updateHongguoProgressHidden,
+    captionHidden = !vm.phoneOverlay.appearance.captionShown,
+    onCaptionHidden = { hidden -> vm.phoneOverlay.updateAppearance { it.copy(captionShown = !hidden) } },
     onDownload = if (session.isLive || session.photos.isNotEmpty()) null else ({ enqueueDownload(vm, session, card) }),
     onDownloadCover = vm.sessionCoverUrl(session).takeIf { it.isNotBlank() }?.let { url -> { vm.downloadCover(url) } },
     onShare = if (session.source == Mode.DOUYIN) onDouyinShare else ({ share(context, session, card) }),

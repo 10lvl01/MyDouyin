@@ -1305,6 +1305,7 @@ private fun LazyListScope.generalSettingsItems(
         }
     }
     if (isTv) item { SettingRow("短视频底部进度条", if (vm.tvShortProgressHidden) "隐藏" else "显示") { vm.toggleTvShortProgressHidden() } }
+    if (isTv) item { SettingRow("隐藏短视频作者与标题", onOff(vm.tvShortCaptionHidden)) { vm.toggleTvShortCaptionHidden() } }
     item { SettingRow("竖屏氛围光", if (s.oledPureBlack) "OLED 纯黑" else "柔光") { set { it.copy(oledPureBlack = !it.oledPureBlack) } } }
     item {
         SettingRow("短视频画面缩放", s.shortVideoScale.label) {

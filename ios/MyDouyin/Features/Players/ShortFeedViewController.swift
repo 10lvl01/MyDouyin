@@ -1921,9 +1921,12 @@ final class ShortFeedViewController: UIViewController {
         danmakuEngine.applySettings()
         for case let cell as ShortFeedCell in collectionView.visibleCells {
             cell.setDanmakuEnabled(store.settings.danmakuEnabled)
+            cell.hidesCaption = store.settings.hidesShortCaption
             if let index = collectionView.indexPath(for: cell)?.item { fitCover(of: cell, at: index) }
         }
     }
+
+    private var captionToggleTitle: String { store.settings.hidesShortCaption ? "显示作者与标题" : "隐藏作者与标题" }
 
     /// The share / more rail sheet: Douyin opens the in-app friend share sheet (#1340);
     /// other modes keep the action sheet (quality, playback speed, clean screen, offline download, share, dislike).
@@ -1976,6 +1979,11 @@ final class ShortFeedViewController: UIViewController {
         sheet.addAction(UIAlertAction(title: isCleanScreen ? "退出清屏" : "清屏模式", style: .default) { [weak self] _ in
             self?.toggleCleanScreen()
         })
+        if !card.isLive {
+            sheet.addAction(UIAlertAction(title: captionToggleTitle, style: .default) { [weak self] _ in
+                self?.store.settings.hidesShortCaption.toggle()
+            })
+        }
 
         if !card.isLive && !store.usesMockData {
             sheet.addAction(UIAlertAction(title: "离线下载", style: .default) { [weak self] _ in
@@ -2171,6 +2179,11 @@ final class ShortFeedViewController: UIViewController {
         ) { [weak self] in
             self?.toggleCleanScreen()
         })
+        if !card.isLive {
+            extraActions.append(DouyinShareUtilityAction(id: "caption", title: captionToggleTitle, systemImage: "text.badge.minus") { [weak self] in
+                self?.store.settings.hidesShortCaption.toggle()
+            })
+        }
 
         if !card.isLive && !card.isPhotoPost && !store.usesMockData {
             extraActions.append(DouyinShareUtilityAction(
@@ -2274,6 +2287,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
             withReuseIdentifier: ShortFeedCell.reuseId,
             for: indexPath
         ) as! ShortFeedCell
+        cell.hidesCaption = store.settings.hidesShortCaption
 
         let index = indexPath.item
         let page = pages[index]
@@ -2928,6 +2942,11 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     // Bottom-left metadata
     private let metaStack = UIStackView()
+    /// The author, date and title, all of `metaStack` but the 弹 button.
+    private let captionStack = UIStackView()
+    var hidesCaption = false {
+        didSet { captionStack.isHidden = hidesCaption }
+    }
     private let danmakuToggleButton = UIButton(type: .custom)
     private let authorButton = UIButton(type: .system)
     /// What follows the author, nil before the cell shows a video.
@@ -3809,11 +3828,15 @@ private final class ShortFeedCell: UICollectionViewCell {
         audioMetaLabel.shadowOffset = CGSize(width: 0, height: 1)
 
         metaStack.addArrangedSubview(danmakuToggleButton)
-        metaStack.addArrangedSubview(authorButton)
-        metaStack.addArrangedSubview(dramaBadgePill)
-        metaStack.addArrangedSubview(dramaTitleLabel)
-        metaStack.addArrangedSubview(captionLabel)
-        metaStack.addArrangedSubview(captionExpandButton)
+        metaStack.addArrangedSubview(captionStack)
+        captionStack.axis = .vertical
+        captionStack.alignment = .leading
+        captionStack.spacing = 6
+        captionStack.addArrangedSubview(authorButton)
+        captionStack.addArrangedSubview(dramaBadgePill)
+        captionStack.addArrangedSubview(dramaTitleLabel)
+        captionStack.addArrangedSubview(captionLabel)
+        captionStack.addArrangedSubview(captionExpandButton)
         captionTranslateButton.titleLabel?.font = .systemFont(ofSize: 12, weight: .medium)
         captionTranslateButton.setTitleColor(UIColor(white: 1.0, alpha: 0.76), for: .normal)
         captionTranslateButton.contentHorizontalAlignment = .leading
@@ -3822,18 +3845,22 @@ private final class ShortFeedCell: UICollectionViewCell {
             self?.captionShowsOriginal.toggle()
             self?.showTranslatedCaption()
         }, for: .touchUpInside)
-        metaStack.addArrangedSubview(captionTranslateButton)
-        metaStack.addArrangedSubview(audioMetaLabel)
+        captionStack.addArrangedSubview(captionTranslateButton)
+        captionStack.addArrangedSubview(audioMetaLabel)
         metaStack.setCustomSpacing(10, after: danmakuToggleButton)
-        metaStack.setCustomSpacing(3, after: captionLabel)
+        captionStack.setCustomSpacing(3, after: captionLabel)
 
         metaLeadingConstraint = metaStack.leadingAnchor.constraint(equalTo: overlayContainer.leadingAnchor, constant: 14)
         metaBottomToScrubber = metaStack.bottomAnchor.constraint(equalTo: scrubberContainer.topAnchor, constant: -10)
         metaBottomToDramaBar = metaStack.bottomAnchor.constraint(equalTo: dramaBar.topAnchor, constant: -12)
+        // With nothing in it the stack has no height of its own, and the subtitles sit on its top.
+        let emptyMeta = metaStack.heightAnchor.constraint(equalToConstant: 0)
+        emptyMeta.priority = UILayoutPriority(1)
 
         NSLayoutConstraint.activate([
             metaLeadingConstraint,
             metaStack.trailingAnchor.constraint(equalTo: rightRail.leadingAnchor, constant: -14),
+            emptyMeta,
             metaBottomToScrubber,
         ])
     }

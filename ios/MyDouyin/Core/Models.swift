@@ -940,6 +940,8 @@ struct AppSettings: Hashable, Sendable {
     var appearance: AppAppearanceMode = .system
     var oledAmbientGlow: Bool = true
     var shortVideoScale: VideoScaleOption = .fitCenter
+    /// The swipe feed leaves out the author, date and title, its right rail staying (#1673). Kept by the app, not the core.
+    var hidesShortCaption: Bool = false
     var defaultMode: ModeID = .douyin
     var autoplayNext: Bool = true
     var skipIntroOutro: Bool = true
