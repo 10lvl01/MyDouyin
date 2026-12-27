@@ -529,6 +529,7 @@ class ContractJsonTest {
         assertFalse(s.doubleTapSeek)
         assertTrue(s.backgroundPlayback)
         assertTrue(s.incognito)
+        assertEquals(mapOf(Mode.BILI to false), s.incognitoSources)
         assertTrue(s.refreshOnEnter)
         assertTrue(s.biliSponsor)
         assertEquals("https://bsb.example.com", s.biliSponsorServer)

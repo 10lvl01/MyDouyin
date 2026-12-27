@@ -538,6 +538,12 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             name: .myDouyinPluginSettingsDidChange,
             object: store
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleIncognitoDidChange),
+            name: .myDouyinIncognitoDidChange,
+            object: store
+        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -2920,6 +2926,23 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             feedStates[key] = nil
         }
         if let key = currentFeedKey, Self.isHongguoTrack(key) {
+            reloadFeedContent(scrollToTop: false)
+        }
+    }
+
+    /// The feeds, as mode/channel, with a list of what was watched, which the core hides in 无痕模式.
+    private static let historyFeeds: Set<String> = [
+        "tvbox/discover", "bili/mine", "renren/mine", "ximalaya/mine", "youtube/library", "douyin/history", "fanqie/recent",
+        "hongguo/track", "emby/home", "jellyfin/home", "webdav/home", "radio/mine",
+    ]
+
+    @objc private func handleIncognitoDidChange() {
+        func listsHistory(_ key: FeedKey) -> Bool { Self.historyFeeds.contains("\(key.mode.rawValue)/\(key.channelId)") }
+        for key in feedStates.keys where listsHistory(key) {
+            feedTasks.removeValue(forKey: key)?.cancel()
+            feedStates[key] = nil
+        }
+        if let key = currentFeedKey, listsHistory(key) {
             reloadFeedContent(scrollToTop: false)
         }
     }

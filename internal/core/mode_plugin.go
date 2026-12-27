@@ -2191,7 +2191,7 @@ func (p *pluginMode) resumePosition(variantID, episodeID, token string, epIdx in
 }
 
 func (p *pluginMode) emitPlayProgressAsync(ev plugin.PlayProgressEvent) {
-	if p.e != nil && p.e.hub != nil && p.e.hub.Paused() {
+	if p.e != nil && p.e.hub != nil && p.e.hub.Pause().For(hubSource(p.mode)) {
 		return
 	}
 	if !p.manifest().HasCapability(plugin.CapPlayProgress) {
@@ -3669,7 +3669,7 @@ func (p *pluginMode) Chapter(ctx context.Context, bookID, itemID string) (ReadCh
 func (p *pluginMode) privatePlace(bookID string) (ReadProgress, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.e.hub.Paused() {
+	if !p.e.hub.Pause().For(hubSource(p.mode)) {
 		p.private = nil
 	}
 	rp, ok := p.private[bookID]
@@ -3683,7 +3683,7 @@ func (p *pluginMode) SaveProgress(ctx context.Context, rp ReadProgress) error {
 	if err != nil {
 		return err
 	}
-	if p.e.hub.Paused() {
+	if p.e.hub.Pause().For(hubSource(p.mode)) {
 		if _, epID := decodePluginEpisodeID(rp.ItemID); epID != "" {
 			rp.ItemID = epID
 		}

@@ -1610,6 +1610,9 @@
     "doubleTapSeek": false,
     "backgroundPlayback": true,
     "incognito": true,
+    "incognitoSources": {
+      "bili": false
+    },
     "releaseSource": "wget.la",
     "pluginMarketURLs": [
       "https://plugins.example.com/index.json"

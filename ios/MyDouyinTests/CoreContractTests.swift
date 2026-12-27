@@ -567,6 +567,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(app.shortVideoScale, .fitCenter)
         XCTAssertTrue(app.hideTVBoxDisk)
         XCTAssertFalse(app.youtubeSignedPlay)
+        XCTAssertTrue(app.isIncognito(.douyin) && !app.isIncognito(.bili), "B 站 is set apart from 无痕模式 (#1645)")
         XCTAssertEqual(CoreMediaRepository.coreSettings(from: app, base: core), core, "core → app → core keeps every field")
 
         var edited = AppSettings()

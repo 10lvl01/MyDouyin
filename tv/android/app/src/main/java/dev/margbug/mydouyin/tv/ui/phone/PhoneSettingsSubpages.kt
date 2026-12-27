@@ -129,6 +129,7 @@ internal enum class SettingsSubpage(val title: String) {
     OVERLAY("界面显隐与防烧屏"),
     GESTURES("四象限自定义手势"),
     LOCKS("平台密码锁"),
+    INCOGNITO("按平台设置无痕模式"),
 }
 
 // ------------------------------------------------------------------ option pickers
@@ -872,6 +873,32 @@ private fun TagPill(text: String, ink: Color) {
         color = ink,
         modifier = Modifier.clip(RoundedCornerShape(MyDouyinRadius.badge)).background(ink.copy(alpha = 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+// ------------------------------------------------------------------ 按平台设置无痕模式
+
+/** 无痕模式 for one platform apart from the main switch (#1645). */
+@Composable
+internal fun PhoneIncognitoSourcesPage(vm: AppViewModel, onBack: () -> Unit) {
+    val s = vm.settings
+    SubpageScaffold(SettingsSubpage.INCOGNITO.title, onBack) {
+        item(key = "hint") { SectionFooter("只给某个平台开启或关闭无痕模式，其余跟随「无痕模式」总开关。") }
+        ModeGroup.entries.forEach { group ->
+            val modes = group.modes(vm.modes)
+            if (modes.isEmpty()) return@forEach
+            item(key = "group-${group.groupId}") {
+                PhoneSectionGroup(title = group.title) {
+                    modes.forEachIndexed { i, m ->
+                        if (i > 0) PhoneHairlineDivider()
+                        SettingsSwitchRow(
+                            PhoneIcons.EyeOff, vm.modeInfo(m).label, s.incognitoFor(m),
+                            subtitle = if (m in s.incognitoSources) "已单独设置，不随总开关变化" else null,
+                        ) { on -> vm.updateSettings { it.withIncognito(m, on) } }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------ 平台账号与代理

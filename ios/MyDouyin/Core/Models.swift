@@ -967,6 +967,17 @@ struct AppSettings: Hashable, Sendable {
     static let translatedModes: Set<ModeID> = [.tiktok, .youtube]
 
     func autoTranslates(_ mode: ModeID) -> Bool { autoTranslate && Self.translatedModes.contains(mode) }
+    /// 无痕模式 (#1645): plays leave no record and 继续观看 hides what is there until it is off again.
+    var incognito: Bool = false
+    /// The platforms, by mode ID, where 无痕模式 differs from `incognito`; change one with `setIncognito`.
+    var incognitoSources: [String: Bool] = [:]
+
+    func isIncognito(_ mode: ModeID) -> Bool { incognitoSources[mode.rawValue] ?? incognito }
+
+    /// Switches 无痕模式 for `mode` alone. Back at the main switch's state, it follows that again.
+    mutating func setIncognito(_ on: Bool, for mode: ModeID) {
+        incognitoSources[mode.rawValue] = on == incognito ? nil : on
+    }
     var skipLiveInShortFeed: Bool = false
     /// 抖音's top tabs left out, by channel ID; one always stays (#1342).
     var hiddenDouyinChannels: [String] = []

@@ -6191,7 +6191,7 @@ class AppViewModel internal constructor(
         if (prev.skipAds != saved.skipAds || prev.douyinFilter != saved.douyinFilter) {
             if (touchRouting) refilterDouyinRecommend() else reloadDouyinRecommend()
         }
-        if (prev.incognito != saved.incognito) {
+        if (prev.incognito != saved.incognito || prev.incognitoSources != saved.incognitoSources) {
             refreshHongguoHistory()
             reloadHistoryFeeds()
         }

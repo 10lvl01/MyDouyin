@@ -1470,6 +1470,8 @@ data class TvSettings(
     val backgroundPlayback: Boolean = false,
     /** 无痕模式 (#1151): plays leave no record and 继续观看 / 观看记录 hide what is there until it is off again. */
     val incognito: Boolean = false,
+    /** The platforms where 无痕模式 differs from [incognito] (#1645); change one with [withIncognito]. */
+    val incognitoSources: Map<Mode, Boolean> = emptyMap(),
     /** 更新线路: the one of [releaseSources] updates and plugins are asked of first, "" for 自动 (#1200). */
     val releaseSource: String = "",
     /** The hosts [releaseSource] may be, from the core. */
@@ -1484,7 +1486,16 @@ data class TvSettings(
     val biliSponsor: Boolean = false,
     /** Empty until the user sets one: bsbsb.top stopped in 2026-12 (#1108). */
     val biliSponsorServer: String = "",
-)
+) {
+    fun incognitoFor(mode: Mode): Boolean = incognitoSources[mode] ?: incognito
+
+    /** 无痕模式 switched for [mode] alone. Back at the main switch's state, it follows that again. */
+    fun withIncognito(mode: Mode, on: Boolean): TvSettings =
+        copy(incognitoSources = if (on == incognito) incognitoSources - mode else incognitoSources + (mode to on))
+
+    /** Whether 观看记录 leaves out some platform's records. */
+    val hidesHistory: Boolean get() = incognito || incognitoSources.containsValue(true)
+}
 
 /** Whether 跳过广告带货 leaves [card] out of 推荐 and App 推荐, by the marks the core put on it. */
 fun TvSettings.skipsAd(card: MediaCard): Boolean {
@@ -1492,7 +1503,7 @@ fun TvSettings.skipsAd(card: MediaCard): Boolean {
     return skipAds && card.source == Mode.DOUYIN && (marked("ad") || douyinFilter.skipCommerce && marked("commerce"))
 }
 
-/** What 继续观看 / 观看记录 say while [TvSettings.incognito] hides them (#1151). */
+/** What 继续观看 / 观看记录 say while 无痕模式 hides them (#1151). */
 const val INCOGNITO_HISTORY_NOTE = "无痕模式已开启：不再记录观看进度，已有记录暂时隐藏，在设置里关闭后恢复显示"
 
 @Serializable

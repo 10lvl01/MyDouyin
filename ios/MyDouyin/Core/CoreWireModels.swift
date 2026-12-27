@@ -1203,6 +1203,10 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var biliSponsorServer: String = ""
     /// TikTok's and YouTube's captions and comments show in Chinese without a tap on each (#1651).
     @Lenient var autoTranslate: Bool = false
+    /// 无痕模式 (#1645): plays leave no record and 继续观看 hides what is there until it is off again.
+    @Lenient var incognito: Bool = false
+    /// The platforms, by mode ID, where 无痕模式 differs from `incognito`.
+    @Lenient var incognitoSources: [String: Bool] = [:]
     @Lenient var hiddenModes: [ModeID] = []
     @Lenient var newModesDisabled: Bool = false
     @Lenient var knownModes: [ModeID] = []

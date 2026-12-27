@@ -16,6 +16,7 @@ import (
 	"douyin/internal/bili"
 	"douyin/internal/comic"
 	"douyin/internal/dy"
+	"douyin/internal/hub"
 	"douyin/internal/plugin"
 )
 
@@ -68,6 +69,7 @@ func contractFixtures() map[string]any {
 	settings.DoubleTapSeek = false
 	settings.BackgroundPlayback = true
 	settings.Incognito = true
+	settings.IncognitoSources = map[hub.Source]bool{hub.Bili: false}
 	settings.ReleaseSource = "wget.la"
 	settings.PluginMarketURLs = []string{"https://plugins.example.com/index.json"}
 	settings.RefreshOnEnter = true

@@ -713,7 +713,7 @@ extension PlatformManagementViewController: UITableViewDataSource, UITableViewDe
         let mode = group.modes.filter(store.isInstalled)[indexPath.row]
         let isVisible = !store.settings.hiddenModes.contains(mode)
         let cell = tableView.dequeueReusableCell(withIdentifier: PlatformToggleCell.reuseId, for: indexPath) as! PlatformToggleCell
-        cell.configure(mode: mode, isVisible: isVisible) { [weak self] toggleControl in
+        cell.configure(mode: mode, isOn: isVisible, subtitle: mode.tagline) { [weak self] toggleControl in
             guard let self else { return }
             let changed = self.store.toggleModeVisibility(mode)
             if !changed {
@@ -721,6 +721,86 @@ extension PlatformManagementViewController: UITableViewDataSource, UITableViewDe
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 ToastPresenter.show("至少保留一个可见平台", in: self)
             }
+        }
+        return cell
+    }
+}
+
+// MARK: - 无痕模式
+
+/// 无痕模式 and the platforms set apart from it (#1645).
+@MainActor
+final class IncognitoSettingsViewController: UITableViewController {
+
+    private let store: AppStore
+    private let groups = ModeGroup.allCases
+
+    init(store: AppStore) {
+        self.store = store
+        super.init(style: .insetGrouped)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "无痕模式"
+        navigationItem.largeTitleDisplayMode = .never
+        view.backgroundColor = Theme.canvas
+        tableView.separatorColor = Theme.hairline
+        tableView.estimatedRowHeight = 60
+        tableView.cellLayoutMarginsFollowReadableWidth = true
+        tableView.register(SettingsSwitchCell.self, forCellReuseIdentifier: SettingsSwitchCell.reuseId)
+        tableView.register(PlatformToggleCell.self, forCellReuseIdentifier: PlatformToggleCell.reuseId)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleSettingsDidChange), name: .myDouyinSettingsDidChange, object: store
+        )
+    }
+
+    @objc private func handleSettingsDidChange() {
+        tableView.reloadData()
+    }
+
+    private func modes(in section: Int) -> [ModeID] {
+        groups[section - 1].modes.filter(store.isInstalled)
+    }
+
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        1 + groups.count
+    }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        section == 0 || modes(in: section).isEmpty ? nil : groups[section - 1].title
+    }
+
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        section == 0 ? "开启后不再记录观看进度，继续观看与观看记录暂时隐藏；已有记录不会删除，关闭后恢复显示。下面可以只给某个平台开启或关闭，其余跟随总开关。" : nil
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        section == 0 ? 1 : modes(in: section).count
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let s = store.settings
+        guard indexPath.section > 0 else {
+            let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+            cell.configure(
+                symbol: "eye.slash", badgeColor: SettingsPalette.graphite, title: "无痕模式", subtitle: "停止并隐藏观看记录", isOn: s.incognito
+            ) { [weak self] isOn in
+                self?.store.settings.incognito = isOn
+            }
+            return cell
+        }
+        let mode = modes(in: indexPath.section)[indexPath.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: PlatformToggleCell.reuseId, for: indexPath) as! PlatformToggleCell
+        cell.configure(
+            mode: mode, isOn: s.isIncognito(mode),
+            subtitle: s.incognitoSources[mode.rawValue] == nil ? "跟随总开关" : "已单独设置，不随总开关变化"
+        ) { [weak self] toggle in
+            self?.store.settings.setIncognito(toggle.isOn, for: mode)
         }
         return cell
     }
@@ -787,10 +867,10 @@ private final class PlatformToggleCell: UITableViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(mode: ModeID, isVisible: Bool, onToggle: @escaping (UISwitch) -> Void) {
+    func configure(mode: ModeID, isOn: Bool, subtitle: String, onToggle: @escaping (UISwitch) -> Void) {
         iconView.configure(mode: mode)
         titleLabel.text = mode.label
-        taglineLabel.text = mode.tagline
+        taglineLabel.text = subtitle
         if mode.needsProxy {
             tagPill.isHidden = false
             tagPill.configure(text: "海外代理", fill: SettingsPalette.indigo.withAlphaComponent(0.14), ink: SettingsPalette.indigo)
@@ -801,7 +881,7 @@ private final class PlatformToggleCell: UITableViewCell {
             tagPill.isHidden = true
         }
         self.onToggle = onToggle
-        toggle.setOn(isVisible, animated: false)
+        toggle.setOn(isOn, animated: false)
     }
 
     @objc private func switchTapped() {

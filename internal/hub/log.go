@@ -284,9 +284,6 @@ func (l *Log) Get(source Source, id string) (Item, bool) {
 // SetPaused turns 无痕模式 on or off for every source (#1151).
 func (l *Log) SetPaused(on bool) { l.SetPause(Pause{All: on}) }
 
-// Paused is whether 无痕模式 is on for the sources not set on their own.
-func (l *Log) Paused() bool { return l.Pause().All }
-
 // SetPause sets where 无痕模式 is on (#1603).
 func (l *Log) SetPause(p Pause) {
 	if l == nil {

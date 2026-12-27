@@ -1189,6 +1189,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.biliAudioTier = biliAudioTiers.first { $0.wire == core.biliAudioQuality }?.label ?? biliAudioTiers[0].label
         app.youtubeSignedPlay = core.youtubeSignedPlay
         app.autoTranslate = core.autoTranslate
+        app.incognito = core.incognito
+        app.incognitoSources = core.incognitoSources
         app.skipLiveInShortFeed = core.skipLive
         app.hiddenDouyinChannels = core.hiddenDouyinChannels
         app.douyinBlockedAuthors = core.douyinFilter.blockedAuthors
@@ -1234,6 +1236,8 @@ final class CoreMediaRepository: AsyncMediaRepository {
         }
         core.youtubeSignedPlay = app.youtubeSignedPlay
         core.autoTranslate = app.autoTranslate
+        core.incognito = app.incognito
+        core.incognitoSources = app.incognitoSources
         core.skipLive = app.skipLiveInShortFeed
         core.hiddenDouyinChannels = app.hiddenDouyinChannels
         core.douyinFilter.blockedAuthors = app.douyinBlockedAuthors

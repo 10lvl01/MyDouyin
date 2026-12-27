@@ -838,7 +838,7 @@ func (h *hongguoMode) trackFavoritesWithFold(ctx context.Context, signedIn bool,
 }
 
 func (h *hongguoMode) trackRecent(ctx context.Context, signedIn bool, foldSeasons bool) ([]MediaCard, error) {
-	if h.e.hub.Paused() { // 无痕模式 hides 最近观看 with 继续观看 (#1151)
+	if h.e.hub.Pause().For(hub.Hongguo) { // 无痕模式 hides 最近观看 with 继续观看 (#1151)
 		return []MediaCard{}, nil
 	}
 	var cloudErr error

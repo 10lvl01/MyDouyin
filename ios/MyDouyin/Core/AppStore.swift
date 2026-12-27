@@ -21,6 +21,8 @@ extension Notification.Name {
     static let myDouyinComicSourcesDidChange = Notification.Name("MyDouyin.ComicSourcesDidChange")
     /// A plugin's declarative settings changed (`plugin.settings_updated` or action with `reload: true`).
     static let myDouyinPluginSettingsDidChange = Notification.Name("MyDouyin.PluginSettingsDidChange")
+    /// The core took a change of 无痕模式: the lists of what was watched are stale (#1645).
+    static let myDouyinIncognitoDidChange = Notification.Name("MyDouyin.IncognitoDidChange")
 }
 
 /// Bridge from AppStore / MiniAudioBar / AppRouter into the native audio player engine.
@@ -832,6 +834,11 @@ final class AppStore {
             if saved.hideTvboxDisk != base.hideTvboxDisk {
                 _ = try? await loadChannels(for: .tvbox)
                 NotificationCenter.default.post(name: .myDouyinSettingsDidChange, object: self)
+            }
+            if saved.incognito != base.incognito || saved.incognitoSources != base.incognitoSources {
+                clearFeedSnapshots()
+                NotificationCenter.default.post(name: .myDouyinIncognitoDidChange, object: self)
+                await refreshHistory()
             }
         } catch {
             applyCoreSettings(base)
@@ -1672,6 +1679,7 @@ final class AppStore {
     // MARK: - Library & History
 
     func recordHistory(_ card: MediaCard) {
+        guard !settings.isIncognito(card.source) else { return }
         watchHistory.removeAll { $0.id == card.id && $0.source == card.source }
         watchHistory.insert(card, at: 0)
         NotificationCenter.default.post(name: .myDouyinLibraryDidChange, object: self)

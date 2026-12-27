@@ -355,7 +355,7 @@ func (c *Core) feed(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	filter, _ := url.ParseQuery(q.Get("filter"))
 	fq := FeedQuery{Channel: q.Get("channel"), Cursor: q.Get("cursor"), Filter: filter}
-	incognito := c.env.hub.Paused()
+	incognito := c.env.hub.Pause().For(hubSource(m))
 	isHistory := historyChannels[string(m)+"/"+fq.Channel] || m == ModeHongguo && fq.Channel == "track" && filter.Get("track") == "recent"
 	if incognito && isHistory {
 		return FeedPage{Items: []MediaCard{}}, nil
@@ -914,7 +914,7 @@ func (c *Core) progress(r *http.Request) (any, error) {
 	if _, ok := c.parseMode(string(p.Source)); !ok || p.ID == "" {
 		return nil, errBadRequest("缺少 source 或 id")
 	}
-	if c.env.hub.Paused() { // 无痕模式: neither the hub nor the site hears of the play (#1151)
+	if c.env.hub.Pause().For(hubSource(p.Source)) { // 无痕模式: neither the hub nor the site hears of the play (#1151)
 		return map[string]bool{"ok": true}, nil
 	}
 	c.downloads.watched(p)
@@ -1547,7 +1547,7 @@ func (c *Core) applySettings(patch []byte) (Settings, error) {
 	if err != nil {
 		return cur, err
 	}
-	c.env.hub.SetPaused(cur.Incognito)
+	c.env.hub.SetPause(cur.incognitoPause())
 	netproxy.SetReleaseSource(cur.ReleaseSource)
 	if old.ProxyURL != cur.ProxyURL {
 		c.syncWebProxy(cur.ProxyURL, true, true)

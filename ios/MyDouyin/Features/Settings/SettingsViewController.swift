@@ -47,6 +47,7 @@ final class SettingsViewController: UIViewController {
         case skipIntroOutro
         case loudnessNorm
         case sleepTimer
+        case incognito
         case danmakuAndSubtitles
     }
 
@@ -263,6 +264,12 @@ final class SettingsViewController: UIViewController {
         case (false, false):
             return "已关闭"
         }
+    }
+
+    private func incognitoText() -> String {
+        let s = store.settings
+        let state = s.incognito ? "已开启" : "关闭"
+        return s.incognitoSources.isEmpty ? state : "\(state) · \(s.incognitoSources.count) 个单独设置"
     }
 
     private func visibleModesCountText() -> String {
@@ -780,6 +787,20 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 )
                 return cell
 
+            case .incognito:
+                let cell = tableView.dequeueReusableCell(
+                    withIdentifier: SettingsValueCell.reuseId,
+                    for: indexPath
+                ) as! SettingsValueCell
+                cell.configure(
+                    symbol: "eye.slash",
+                    badgeColor: SettingsPalette.graphite,
+                    title: "无痕模式",
+                    value: incognitoText(),
+                    showsDisclosure: true
+                )
+                return cell
+
             case .danmakuAndSubtitles:
                 let cell = tableView.dequeueReusableCell(
                     withIdentifier: SettingsValueCell.reuseId,
@@ -946,6 +967,8 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                 presentDefaultQualityPicker(from: indexPath)
             case .sleepTimer:
                 presentSleepTimerPicker(from: indexPath)
+            case .incognito:
+                navigationController?.pushViewController(IncognitoSettingsViewController(store: store), animated: true)
             case .danmakuAndSubtitles:
                 let vc = DanmakuSubtitleSettingsViewController(store: store)
                 navigationController?.pushViewController(vc, animated: true)
