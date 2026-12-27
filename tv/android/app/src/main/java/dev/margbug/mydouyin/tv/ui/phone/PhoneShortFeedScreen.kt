@@ -1081,6 +1081,9 @@ private fun ShortBottomChrome(
                         if (session.description.isNotBlank()) {
                             ShortDescriptionExpandable(vm, session.sessionId, session.description)
                         }
+                        if (session.aiNotice.isNotEmpty()) {
+                            PhoneText(session.aiNotice, style = onVideo(PhoneTypography.meta.copy(fontSize = 12.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
+                        }
                     }
                 }
             }

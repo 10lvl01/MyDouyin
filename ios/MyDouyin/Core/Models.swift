@@ -273,6 +273,9 @@ extension MediaCard {
     var postedText: String {
         [publishedText, extra["ipLabel"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
+
+    /// 抖音's words that AI made a video or may have, as "作者声明：内容由 AI 生成"; "" for none (#1685).
+    var aiNotice: String { extra["aiNotice"]?.stringValue ?? "" }
 }
 
 enum CardDestination: Equatable {

@@ -624,6 +624,8 @@ struct CorePlaySession: Codable, Sendable, Hashable {
     /// The day a short video was posted, as "2026-12-13", and the region, as "广东" (#1467).
     @Lenient var pubTime: String = ""
     @Lenient var ipLabel: String = ""
+    /// 抖音's words that AI made it or may have (#1685).
+    @Lenient var aiNotice: String = ""
     @Lenient var cover: String = ""
     @Lenient var isLive: Bool = false
     @Lenient var isVertical: Bool = false

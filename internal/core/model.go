@@ -382,6 +382,7 @@ type PlaySession struct {
 	Description         string            `json:"description,omitempty"` // the uploader's description (Bili videos)
 	PubTime             string            `json:"pubTime,omitempty"`     // the day a short video was posted, as 2026-12-13
 	IPLabel             string            `json:"ipLabel,omitempty"`     // the region it was posted from, as 广东, where the site names one
+	AINotice            string            `json:"aiNotice,omitempty"`    // 抖音's words that AI made it or may have, as 作者声明：内容由 AI 生成
 	IsLive              bool              `json:"isLive"`
 	IsVertical          bool              `json:"isVertical"`
 	AspectRatio         float64           `json:"aspectRatio"`

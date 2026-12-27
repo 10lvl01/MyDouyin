@@ -2710,6 +2710,9 @@ func shortCard(e *env, mode Mode, v dy.Video) MediaCard {
 	if v.Place != "" {
 		extra["ipLabel"] = v.Place
 	}
+	if v.AINotice != "" {
+		extra["aiNotice"] = v.AINotice
+	}
 	if v.CommentSearch.Word != "" {
 		extra["commentSearch"] = v.CommentSearch.Word
 	}
@@ -2882,7 +2885,7 @@ func shortSession(e *env, mode Mode, v dy.Video, signed bool) PlaySession {
 		Cover:  e.ImageURL(mode, firstNonEmptyString(v.Poster, v.Cover)),
 		IsLive: v.Live != nil, IsVertical: v.W == 0 || v.H >= v.W, DurationSec: int(v.Duration.Seconds()),
 		Actions: shortActions(v, signed), Qualities: []Quality{}, Routes: []RouteRef{}, Episodes: []Episode{},
-		Subtitles: []Subtitle{}, PubTime: pubDay(v), IPLabel: v.Place,
+		Subtitles: []Subtitle{}, PubTime: pubDay(v), IPLabel: v.Place, AINotice: v.AINotice,
 	}
 	if v.W > 0 && v.H > 0 {
 		s.AspectRatio = float64(v.W) / float64(v.H)

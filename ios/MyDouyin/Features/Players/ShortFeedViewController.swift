@@ -1221,6 +1221,7 @@ final class ShortFeedViewController: UIViewController {
                 case .shortVideo:
                     // A card from 观看历史 or a shared link carries neither date nor region.
                     activeCell?.setAuthor(card.author, posted: session.card.postedText)
+                    if !session.card.aiNotice.isEmpty { activeCell?.setAINotice(session.card.aiNotice) }
                 }
             }
             loadSubtitlesIfNeeded(session)
@@ -2964,6 +2965,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let captionTranslateButton = UIButton(type: .custom)
     private var captionTexts: (original: String, chinese: String)?
     private var captionShowsOriginal = false
+    private let aiNoticeLabel = UILabel()
     private let audioMetaLabel = UILabel()
 
     // Bottom compact quick-action drama control bar (#1304: play/pause, danmaku, settings, quality, speed, episodes)
@@ -3078,6 +3080,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         currentElapsedSec = 0
         captionLabel.numberOfLines = 2
         captionExpandButton.isHidden = true
+        setAINotice("")
         ambientPulseView.layer.removeAllAnimations()
         ambientPulseView.isHidden = true
         playerHost.subviews.forEach { $0.removeFromSuperview() }
@@ -3849,6 +3852,12 @@ private final class ShortFeedCell: UICollectionViewCell {
             self?.showTranslatedCaption()
         }, for: .touchUpInside)
         captionStack.addArrangedSubview(captionTranslateButton)
+        aiNoticeLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        aiNoticeLabel.textColor = UIColor(white: 1.0, alpha: 0.72)
+        aiNoticeLabel.shadowColor = UIColor.black.withAlphaComponent(0.48)
+        aiNoticeLabel.shadowOffset = CGSize(width: 0, height: 1)
+        aiNoticeLabel.isHidden = true
+        captionStack.addArrangedSubview(aiNoticeLabel)
         captionStack.addArrangedSubview(audioMetaLabel)
         metaStack.setCustomSpacing(10, after: danmakuToggleButton)
         captionStack.setCustomSpacing(3, after: captionLabel)
@@ -4178,6 +4187,13 @@ private final class ShortFeedCell: UICollectionViewCell {
         authorButton.setAttributedTitle(title, for: .normal)
     }
 
+    /// 抖音's words under the caption that AI made the video or may have (#1685), gone when there are none.
+    func setAINotice(_ notice: String) {
+        guard aiNoticeLabel.text != notice else { return }
+        aiNoticeLabel.text = notice
+        aiNoticeLabel.isHidden = notice.isEmpty
+    }
+
     func configureShortVideo(
         card: MediaCard,
         liked: Bool,
@@ -4241,6 +4257,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
         shownPosted = nil
         setAuthor(card.author, posted: card.postedText)
+        setAINotice(card.aiNotice)
 
         let fullCaption: String
         if card.source.isTimelineLayout {

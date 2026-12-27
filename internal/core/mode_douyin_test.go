@@ -2089,8 +2089,9 @@ func TestDouyinShortMetadataFields(t *testing.T) {
 	if _, ok := card.Extra["ipLabel"]; ok {
 		t.Fatalf("a region Douyin did not name: %+v", card.Extra)
 	}
-	v.Place = "广东"
-	if card, sess := shortCard(e, ModeDouyin, v), shortSession(e, ModeDouyin, v, true); card.Extra["ipLabel"] != "广东" || sess.PubTime != "2026-12-13" || sess.IPLabel != "广东" {
+	v.Place, v.AINotice = "广东", "作者声明：内容由 AI 生成"
+	if card, sess := shortCard(e, ModeDouyin, v), shortSession(e, ModeDouyin, v, true); card.Extra["ipLabel"] != "广东" || sess.PubTime != "2026-12-13" || sess.IPLabel != "广东" ||
+		card.Extra["aiNotice"] != v.AINotice || sess.AINotice != v.AINotice {
 		t.Fatalf("posted: card %+v, session %q %q", card.Extra, sess.PubTime, sess.IPLabel)
 	}
 	undated := v
