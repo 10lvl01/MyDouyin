@@ -70,6 +70,7 @@ type stubBiliService struct {
 	cleanInvalidFn  func(ctx context.Context, folderID int64) error
 	followAuthorFn  func(ctx context.Context, mid int64, follow bool) error
 	blockAuthorFn   func(ctx context.Context, mid int64, blocked bool) error
+	blocked         []bili.Author
 	postCommentFn   func(ctx context.Context, aid, rootRPID, parentRPID int64, message string) (bili.Comment, error)
 	likeCommentFn   func(ctx context.Context, aid, rpid int64, like bool) error
 	sendDanmakuFn   func(ctx context.Context, aid, cid int64, at time.Duration, text string, color uint32, mode int) (int64, error)
@@ -506,6 +507,10 @@ func (s *stubBiliService) FollowAuthor(ctx context.Context, mid int64, follow bo
 		return fn(ctx, mid, follow)
 	}
 	return nil
+}
+
+func (s *stubBiliService) BlockedAuthors(context.Context) ([]bili.Author, error) {
+	return s.blocked, nil
 }
 
 func (s *stubBiliService) SetAuthorBlocked(ctx context.Context, mid int64, blocked bool) error {
