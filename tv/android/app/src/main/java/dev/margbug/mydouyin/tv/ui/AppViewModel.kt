@@ -56,6 +56,7 @@ import dev.margbug.mydouyin.tv.core.DmConversation
 import dev.margbug.mydouyin.tv.core.DmThread
 import dev.margbug.mydouyin.tv.core.DiagnosticsSnapshot
 import dev.margbug.mydouyin.tv.core.DiskEntry
+import dev.margbug.mydouyin.tv.core.isComic
 import dev.margbug.mydouyin.tv.core.DownloadItem
 import dev.margbug.mydouyin.tv.core.Episode
 import dev.margbug.mydouyin.tv.core.ErrorAction
@@ -115,6 +116,7 @@ import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isPhotoNote
 import dev.margbug.mydouyin.tv.core.isHongguoReservation
 import dev.margbug.mydouyin.tv.core.isUserCard
+import dev.margbug.mydouyin.tv.core.producer
 import dev.margbug.mydouyin.tv.core.pickId
 import dev.margbug.mydouyin.tv.image.CoverImages
 import dev.margbug.mydouyin.tv.player.AudioLaneKind
@@ -187,6 +189,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -314,7 +317,7 @@ internal fun mergeCommentPage(base: CommentPage, next: CommentPage): CommentPage
     return CommentPage(items = items, nextCursor = nextCursor, hasMore = hasMore)
 }
 
-enum class ShortDrawerTab(val label: String) { EPISODES("选集"), RELATED("相关作品"), COMMENTS("评论") }
+enum class ShortDrawerTab(val label: String) { EPISODES("选集"), RELATED("相关作品"), COMMENTS("评论"), MIX("合集") }
 
 data class DetailUi(
     val card: MediaCard,
@@ -419,6 +422,7 @@ private const val PREF_SHORT_COVERS_LARGE = "shortCoversLarge"
 private const val PREF_DOUYIN_RECOMMEND_GRID = "douyinRecommendGrid"
 private const val PREF_DOUYIN_GRID_ASPECT = "douyinGridAspect"
 private const val PREF_COMMENT_SWIPE_GESTURES = "commentSwipeGestures"
+private const val PREF_LEFT_SWIPE_OPENS_AUTHOR = "leftSwipeOpensAuthor"
 private const val PREF_DOUYIN_RECOMMEND_HIDES_LIVE = "douyinRecommendHidesLive"
 private const val PREF_DOUYIN_RECOMMEND_ORIENT = "douyinRecommendOrient"
 
@@ -472,6 +476,7 @@ private const val PREF_EMBEDDED_SUBTITLE = "embeddedSubtitle"
 internal const val PREF_TV_LONG_VIDEO_SCALE = "tvLongVideoScale"
 private const val PREF_PLUGIN_VIDEO_SCALE = "pluginVideoScale."
 internal const val PREF_TV_SHORT_PROGRESS_HIDDEN = "tvShortProgressHidden"
+internal const val PREF_TV_SHORT_CAPTION_HIDDEN = "tvShortCaptionHidden"
 internal const val PREF_INTERFACE_MODE = "interfaceMode"
 
 /** Which interface shows: the detected one, or the one 设置 › 界面模式 forces (#898). */
@@ -1349,6 +1354,17 @@ class AppViewModel internal constructor(
         modePreferences.edit().putBoolean(PREF_LIQUID_GLASS_DOCK, on).apply()
     }
 
+    internal var appIcon by mutableStateOf(AppIcon.current(app))
+        private set
+
+    /** 应用图标 (#1650): the home screen's entry changes at once; the launcher redraws it in a moment. */
+    internal fun chooseAppIcon(icon: AppIcon) {
+        if (icon == appIcon) return
+        icon.apply(getApplication<Application>())
+        appIcon = icon
+        showToast("应用图标已换成${icon.label}，桌面稍后更新")
+    }
+
     /** Saves B站空降助手's server; Core says what is wrong with an address it cannot ask (#1140). */
     fun saveBiliSponsorServer(raw: String) = saveSettings({ it.copy(biliSponsorServer = raw.trim()) }) {
         showToast(if (raw.isBlank()) "已清除空降助手服务器" else "空降助手服务器已保存")
@@ -1394,6 +1410,18 @@ class AppViewModel internal constructor(
     fun updateCommentSwipeGestures(on: Boolean) {
         commentSwipeGestures = on
         modePreferences.edit().putBoolean(PREF_COMMENT_SWIPE_GESTURES, on).apply()
+    }
+
+    /**
+     * 左滑进入作者主页 over Douyin's videos (#1689), on by default. Off, a sideways drag in the middle of the picture
+     * seeks as one at its bottom does.
+     */
+    var leftSwipeOpensAuthor by mutableStateOf(modePreferences.getBoolean(PREF_LEFT_SWIPE_OPENS_AUTHOR, true))
+        private set
+
+    fun updateLeftSwipeOpensAuthor(on: Boolean) {
+        leftSwipeOpensAuthor = on
+        modePreferences.edit().putBoolean(PREF_LEFT_SWIPE_OPENS_AUTHOR, on).apply()
     }
 
     /** 推荐过滤直播 (#989): Douyin 推荐 leaves its live rooms out, swipe feed and grid alike. Off by default. */
@@ -1588,6 +1616,15 @@ class AppViewModel internal constructor(
     fun toggleTvShortProgressHidden() {
         tvShortProgressHidden = !tvShortProgressHidden
         modePreferences.edit().putBoolean(PREF_TV_SHORT_PROGRESS_HIDDEN, tvShortProgressHidden).apply()
+    }
+
+    /** The TV short feed's info panel leaves out the author and title, its counts and key hints staying (#1673). */
+    var tvShortCaptionHidden by mutableStateOf(modePreferences.getBoolean(PREF_TV_SHORT_CAPTION_HIDDEN, false))
+        private set
+
+    fun toggleTvShortCaptionHidden() {
+        tvShortCaptionHidden = !tvShortCaptionHidden
+        modePreferences.edit().putBoolean(PREF_TV_SHORT_CAPTION_HIDDEN, tvShortCaptionHidden).apply()
     }
 
     /** Configurable D-pad Up/Down behavior during TV VOD/plugin playback (#1316). */
@@ -2083,7 +2120,7 @@ class AppViewModel internal constructor(
             }
             return false
         }
-        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && (popPhoneRoute() || tvFolderBack())) return true
+        if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && (popPhoneRoute() || leaveMixFeed() || tvFolderBack())) return true
         if (input.key == RemoteKey.BACK && input.phase == KeyPhase.DOWN && remote == RemoteState.BrowseContent && backInsidePage()) return true
         val longLive = remote as? RemoteState.LongPlayer
         if (longLive != null && longLive.live && longLive.phase == LongPhase.Playing && playback.error != null && input.key == RemoteKey.OK) {
@@ -2162,6 +2199,7 @@ class AppViewModel internal constructor(
                 relatedWorksJob?.cancel()
                 val closing = playback.session
                 closing?.let(::syncDetailWatched)
+                closing?.let(::syncFeedEpisode)
                 playback.close()
                 forceHongguoAutoplay = false
                 hongguoUpdatePlayJob?.cancel()
@@ -3152,6 +3190,8 @@ class AppViewModel internal constructor(
     private fun opensAtSeriesResume(card: MediaCard): Boolean = card.episode == 0 &&
         (card.totalEpisodes > 1 || (card.totalEpisodes == 0 && isPluginSource(card.source)))
 
+    internal fun supportsBatchDownload(source: Mode) = source == Mode.TVBOX || source == Mode.HONGGUO || isPluginSource(source)
+
     private fun isPluginSource(source: Mode) = source == Mode.DONGPIAN || modeInfo(source).isPlugin
 
     /** A series card that names no episode resumes where the core's detail says it was left (iOS `startEpisodeIndex == nil`). */
@@ -3221,6 +3261,10 @@ class AppViewModel internal constructor(
         streamsOn: Boolean = false,
     ) {
         val c = client ?: return
+        if (item.isComic) {
+            openComicReader(MediaCard(item.source, item.id, title = item.title, author = item.author, cover = item.cover), chapterId = item.episodeId)
+            return
+        }
         val drama = offlineEpisodes(downloads.items, item).takeIf { eps -> eps.size > 1 && eps.any { it.jobId == item.jobId } }
         val card = MediaCard(
             source = item.source,
@@ -3394,7 +3438,7 @@ class AppViewModel internal constructor(
         }
     }
 
-    /** `mydouyin://mode/<id>`, `search`, `library` and `settings` (parsed by MainActivity): leaves any overlay for that tab. */
+    /** `mydouyin://mode/<id>`, `search`, `library` and `settings` (parsed by AppActivity): leaves any overlay for that tab. */
     fun openDeepLink(link: DeepLink) {
         leaveOverlays()
         when (link) {
@@ -3570,23 +3614,27 @@ class AppViewModel internal constructor(
         playingId: String = "",
         authorToken: String = "",
     ) {
-        val id = authorId.trim()
-        if (id.isEmpty()) {
+        openCreator(
+            CreatorUi(
+                source = source,
+                authorId = authorId.trim(),
+                initialName = name,
+                initialAvatar = avatar,
+                initialSubtitle = subtitle,
+                followedOverride = followed,
+                playingId = playingId,
+                authorToken = authorToken,
+                videoWaterfall = touchRouting && source.isTwitter,
+            ),
+        )
+    }
+
+    internal fun openCreator(ui: CreatorUi) {
+        if (ui.authorId.isEmpty()) {
             showToast("暂无法打开该作者主页")
             return
         }
-        if (unlockFirst(source) { openCreator(source, authorId, name, avatar, subtitle, followed, playingId, authorToken) }) return
-        val ui = CreatorUi(
-            source = source,
-            authorId = id,
-            initialName = name,
-            initialAvatar = avatar,
-            initialSubtitle = subtitle,
-            followedOverride = followed,
-            playingId = playingId,
-            authorToken = authorToken,
-            videoWaterfall = touchRouting && source.isTwitter,
-        )
+        if (unlockFirst(ui.source) { openCreator(ui) }) return
         beginPhoneRoute()
         coveredShortFeed()?.let(phoneNav::push)
         creator = ui
@@ -3633,7 +3681,7 @@ class AppViewModel internal constructor(
     }
 
     /** An author has one feed: one that opened at another video than [ui] is read again. */
-    private fun ensureCreatorFeed(ui: CreatorUi) {
+    internal fun ensureCreatorFeed(ui: CreatorUi) {
         val at = feeds[feedKey(ui.source, ui.channel)]?.filter?.get("at").orEmpty()
         if (at == ui.playingId) ensureFeed(ui.source, ui.channel, ui.filter) else loadFeed(ui.source, ui.channel, ui.filter)
     }
@@ -3745,9 +3793,14 @@ class AppViewModel internal constructor(
     }
 
     fun openCurrentPlayerCreator() {
+        playerCreator()?.let(::openCreator)
+    }
+
+    /** The page of the author of what plays. */
+    internal fun playerCreator(): CreatorUi? {
         val s = playback.session
         val card = playbackQueue?.current ?: playOrigin
-        val source = s?.source ?: card?.source ?: return
+        val source = s?.source ?: card?.source ?: return null
         val authorId = s?.let(::authorIdOf).orEmpty().ifEmpty { card?.creatorAuthorId.orEmpty() }
         val name = s?.author?.ifEmpty { null } ?: card?.author.orEmpty()
         val avatar = s?.authorAvatar?.ifEmpty { null } ?: card?.authorAvatarUrl.orEmpty()
@@ -3755,9 +3808,9 @@ class AppViewModel internal constructor(
         // On phones 抖音's page opens at the video (#1399). A live room, a 合集 card and a 私信 video
         // (live:, mix:, dmvideo:) are not among the author's works.
         val videoId = s?.takeIf { touchRouting && source == Mode.DOUYIN }?.let(::commentTargetId).orEmpty()
-        openCreator(
-            source, authorId, name, avatar, followed = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
-            authorToken = authorToken,
+        return CreatorUi(
+            source, authorId.trim(), name, avatar, followedOverride = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
+            authorToken = authorToken, videoWaterfall = touchRouting && source.isTwitter,
         )
     }
 
@@ -3834,6 +3887,11 @@ class AppViewModel internal constructor(
                     if (ui.source == Mode.DOUYIN) {
                         feeds.remove(feedKey(Mode.DOUYIN, "mine"))
                     }
+                    // The drama its 出品方 was opened from says so as well on the way back.
+                    detail?.let { d ->
+                        val det = d.load.valueOrNull
+                        if (det?.card?.producer?.authorId == ui.authorId) detail = d.copy(load = Load.Ready(det.copy(followed = a.followed)))
+                    }
                     showToast(actionToast(ui.source, InteractAction.FOLLOW, a))
                 }
                 .onFailure { e ->
@@ -3870,6 +3928,17 @@ class AppViewModel internal constructor(
         val ids = s.watchedEpisodeIds
         if (ids.isEmpty()) return
         detail = d.copy(load = Load.Ready(det.copy(routes = det.routes.map { it.copy(episodes = it.episodes.withWatched(ids)) })))
+    }
+
+    /** Puts the episode [s] was left at on its 红果 drama's feed cards, which 刷剧 plays on from after a full player (#1654). */
+    private fun syncFeedEpisode(s: PlaySession) {
+        if (s.source != Mode.HONGGUO || s.episodes.size < 2) return
+        feeds.entries.toList().forEach { (key, st) ->
+            val page = st.load.valueOrNull ?: return@forEach
+            if (page.items.none { it.source == s.source && it.id == s.id }) return@forEach
+            val items = page.items.map { if (it.source == s.source && it.id == s.id) it.copy(episode = s.currentEpisodeIndex + 1) else it }
+            feeds[key] = st.copy(load = Load.Ready(page.copy(items = items)))
+        }
     }
 
     private var sourceJob: Job? = null
@@ -4518,6 +4587,7 @@ class AppViewModel internal constructor(
 
     private fun advanceToNextCard(previous: PlaySession, next: MediaCard, inShortFeed: Boolean, seasonTransition: Boolean) {
         syncDetailForSeriesSwitch(previous, next)
+        syncFeedEpisode(previous)
         if (seasonTransition && next.source == Mode.HONGGUO) {
             val label = next.badge.ifBlank { next.title }.ifBlank { "下一季" }
             showToast("已自动连播下一季：$label")
@@ -4585,6 +4655,43 @@ class AppViewModel internal constructor(
         if (episodeIndex != null && episodeIndex != playback.session?.currentEpisodeIndex) playEpisode(episodeIndex) else prefetchNext()
     }
 
+    internal suspend fun loadMix(mixId: String): Load<List<MediaCard>> {
+        val c = client ?: return Load.Loading
+        val res = runCatching { c.feed(Mode.DOUYIN, mixId).items }
+        currentCoroutineContext().ensureActive()
+        return res.fold({ Load.Ready(it) }, { Load.Failed(errorOf(it)) })
+    }
+
+    /** The swipe player a 合集 was opened over, for back to return to. */
+    private var feedUnderMix: PhoneRoute.ShortFeed? = null
+
+    private fun mixFeedKey(mixId: String) = feedKey(Mode.DOUYIN, mixId)
+
+    /**
+     * Plays [cards], the 合集 [mixId] whole, from [index] on (#1687), swipes and 自动连播 stepping its episodes. A pick
+     * within it moves there; from any other feed it opens over that one, as on iOS.
+     */
+    internal fun playMixEpisode(mixId: String, cards: List<MediaCard>, index: Int) {
+        val key = mixFeedKey(mixId)
+        if (playbackQueue?.feedKey != key) feedUnderMix = coveredShortFeed()
+        playbackQueue = PlaybackQueue(cards, index, key)
+        playback.player?.repeatMode = Player.REPEAT_MODE_OFF
+        intent(UiIntent.PlayShort)
+        clearPrefetched()
+        playQueuedCard()
+    }
+
+    /** Back from a 合集 opened over the full-screen swipe player: that one again, where it was. */
+    private fun leaveMixFeed(): Boolean {
+        val under = feedUnderMix ?: return false
+        val inMix = playbackQueue?.feedKey?.startsWith(mixFeedKey("mix:")) == true
+        if (!inMix || (remote as? RemoteState.ShortFeed)?.phase != ShortPhase.FEED_PLAYING) return false
+        feedUnderMix = null
+        playbackQueue = under.queue
+        playQueuedCard(under.positionSec.takeIf { under.request != null }, under.request)
+        return true
+    }
+
     /**
      * Plays the Discover channel [feedKey]'s swipe feed in place (iOS embedded `ShortFeedViewController`),
      * from where it was last left; the tabs stay. [owner] is the composable showing it: the feed
@@ -4605,6 +4712,12 @@ class AppViewModel internal constructor(
         embeddedOwner = owner
         playbackQueue = PlaybackQueue(list, at, feedKey)
         playQueuedCard()
+    }
+
+    /** The video [feedKey]'s embedded feed goes on from. */
+    internal fun embeddedCard(feedKey: String, cards: List<MediaCard>): MediaCard? {
+        val list = cards.filterNot { it.reservationOnly() || it.isUserCard || it.isDynamicPostCard }
+        return list.getOrNull(embeddedIndex[feedKey] ?: 0) ?: list.lastOrNull()
     }
 
     /** Leaving the channel: the embedded feed's playback ends, unless a full player already took it over. */
@@ -4812,6 +4925,20 @@ class AppViewModel internal constructor(
     /** Comment totals by [commentTargetId], for a play session that carries no count of its own (红果's). */
     val commentTotals = mutableStateMapOf<String, Long>()
 
+    /** 自动翻译's Chinese for the captions shown, by the original (#1651); one the core left alone is not here. */
+    val captionTranslations = mutableStateMapOf<String, String>()
+    private val askedCaptions = mutableSetOf<String>()
+
+    fun translateCaption(mode: Mode, text: String) {
+        val c = client ?: return
+        if (!askedCaptions.add(text)) return
+        viewModelScope.launch {
+            runCatching { c.translateTexts(mode, listOf(text)).firstOrNull().orEmpty() }
+                .onSuccess { if (it.isNotEmpty()) captionTranslations[text] = it }
+                .onFailure { askedCaptions -= text }
+        }
+    }
+
     /** Reads [s]'s comment total off the first page of its comments, once. */
     suspend fun loadCommentTotal(s: PlaySession) {
         val c = client ?: return
@@ -4953,7 +5080,7 @@ class AppViewModel internal constructor(
             ShortDrawerTab.RELATED -> loadRelatedWorks()
             // The phone's comment sheet runs its own CommentsController: no second fetch here.
             ShortDrawerTab.COMMENTS -> if (!(touchRouting && inShortFeed) && (comments == null || comments?.load is Load.Failed)) loadComments()
-            ShortDrawerTab.EPISODES -> Unit
+            ShortDrawerTab.EPISODES, ShortDrawerTab.MIX -> Unit
         }
     }
 
@@ -5466,6 +5593,13 @@ class AppViewModel internal constructor(
         loadSuggest(immediate = true)
     }
 
+    /** Leaves the player to search [word] on [mode], as a tap on 大家都在搜 over Douyin's comments does (#1683). */
+    fun searchFor(word: String, mode: Mode) {
+        openModeSearch(mode)
+        setSearchText(word)
+        submitSearch(word)
+    }
+
     /** Exits locked single-mode search and returns focus to the browse pane it came from (#469). */
     fun exitModeSearch(): Boolean {
         if (page != Page.SEARCH || search.lockedMode == null) return false
@@ -5886,6 +6020,10 @@ class AppViewModel internal constructor(
         }
     }
 
+    /** Whether [feedKey] shows 红果's 最近观看, whose cards 从历史记录移除 deletes. */
+    internal fun isHongguoRecent(feedKey: String?): Boolean =
+        feedKey == feedKey(Mode.HONGGUO, "track") && feeds[feedKey]?.filter?.get("track") == "recent"
+
     fun deleteHistory(card: MediaCard) = deleteHistory(listOf(card))
 
     /**
@@ -6151,7 +6289,7 @@ class AppViewModel internal constructor(
         if (prev.skipAds != saved.skipAds || prev.douyinFilter != saved.douyinFilter) {
             if (touchRouting) refilterDouyinRecommend() else reloadDouyinRecommend()
         }
-        if (prev.incognito != saved.incognito) {
+        if (prev.incognito != saved.incognito || prev.incognitoSources != saved.incognitoSources) {
             refreshHongguoHistory()
             reloadHistoryFeeds()
         }

@@ -226,4 +226,22 @@ class HongguoRecommendFeed896Test {
         core.await { vm.remote is RemoteState.Browse && vm.playbackQueue?.feedKey == "hongguo/recommend" && vm.playback.session?.id == "h0" }
         assertEquals(0, vm.playbackQueue?.index)
     }
+
+    @Test fun backFromTheDramaAlonePlaysOnAtTheEpisodeItWasLeftAt() {
+        val vm = recommendFeed()
+        compose.runMain { vm.stepShortFeed(1) }
+        core.await { vm.playback.session?.id == "h1" && vm.playback.player != null }
+        compose.runMain { vm.openDramaBinge() }
+        compose.runMain { vm.onPlaybackEnded() }
+        core.await { episode(vm) == 1 && vm.playback.player != null }
+        compose.runMain { vm.onPlaybackEnded() }
+        core.await { episode(vm) == 2 }
+
+        val before = plays("h1")
+        compose.runMain { vm.onKey(KeyInput(RemoteKey.BACK)) }
+        core.await { vm.remote is RemoteState.Browse && vm.playbackQueue?.feedKey == "hongguo/recommend" && plays("h1") > before && vm.playback.session?.id == "h1" }
+        assertEquals("the feed goes on at episode 3, not from the first (#1654)", 2, episode(vm))
+        assertEquals(1, vm.playbackQueue?.index)
+        assertEquals("the next drama still starts at its first episode", 0, vm.playbackQueue?.cards?.get(2)?.episode)
+    }
 }
