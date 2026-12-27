@@ -1,9 +1,11 @@
 package dev.margbug.mydouyin.tv.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -20,6 +22,7 @@ import dev.margbug.mydouyin.tv.core.PlaySession
 import dev.margbug.mydouyin.tv.remote.RemoteState
 import dev.margbug.mydouyin.tv.remote.ShortPhase
 import dev.margbug.mydouyin.tv.remote.UiIntent
+import dev.margbug.mydouyin.tv.ui.phone.SHORT_STAGE_TAG
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.encodeToString
 import okhttp3.mockwebserver.Dispatcher
@@ -94,7 +97,7 @@ class DouyinComments1684Test {
     private fun play(id: String) = compose.runOnIdle {
         val session = PlaySession(
             sessionId = "s-$id", source = Mode.DOUYIN, id = id, streamUrl = server.url("/video.mp4").toString(),
-            author = "作者甲", authorId = "sec-author",
+            author = "作者甲", authorId = "sec-author", isVertical = true, aspectRatio = 9f / 16f,
         )
         vm.playback.applyOpenedState(session, PlayRequest(Mode.DOUYIN, id), startAtSec = 0)
     }
@@ -129,5 +132,30 @@ class DouyinComments1684Test {
         play("v2")
         openComments()
         waitFor { shows("v2 评论1") }
+    }
+
+    /** #1686: the video moves up clear of the comments, follows the sheet as it is dragged, and comes back. */
+    @Test fun theVideoStaysInViewAboveTheComments() {
+        play("v1")
+        compose.waitForIdle()
+        fun stage() = compose.onNodeWithTag(SHORT_STAGE_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val full = stage()
+        openComments()
+        waitFor { shows("v1 评论1") }
+        val sheetTop = compose.onNodeWithContentDescription("关闭评论").fetchSemanticsNode().boundsInRoot.top
+        val lifted = stage()
+        assertTrue("$lifted under $sheetTop", lifted.bottom <= sheetTop && lifted.height > full.height * 0.2f)
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, sheetTop + 10f))
+            repeat(5) { moveBy(Offset(0f, 30f)) }
+        }
+        compose.waitForIdle()
+        assertTrue(stage().bottom > lifted.bottom + 60f)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+
+        closeComments()
+        assertEquals(full, stage())
     }
 }

@@ -295,6 +295,7 @@ final class AppRouter: AppRouting {
             sheet.preferredCornerRadius = 16
             sheet.prefersEdgeAttachedInCompactHeight = true
             sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+            if vc.leavesAboveClear { sheet.largestUndimmedDetentIdentifier = sheet.selectedDetentIdentifier }
         }
         presenter.present(vc, animated: true)
     }

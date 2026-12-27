@@ -46,6 +46,8 @@ final class CommentsSheetController: UIViewController {
     }
     private var showsMix = false
     private let opensMix: Bool
+    /// Does not dim what is above the sheet, where the feed goes on showing the video (#1686).
+    var leavesAboveClear = false
 
     private var activeScope: CommentScope
     private var scopes: [CommentScope: ScopeState] = [
@@ -178,6 +180,13 @@ final class CommentsSheetController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         overrideUserInterfaceStyle = store.settings.appearance.resolvedInterfaceStyle
+        if leavesAboveClear, isBeingPresented, let container = presentationController?.containerView {
+            // Undimmed, UIKit hands touches above the sheet to the feed: this takes them and closes it, as the dimming did.
+            let above = UIControl(frame: container.bounds)
+            above.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            above.addTarget(self, action: #selector(didTapClose), for: .touchUpInside)
+            container.insertSubview(above, at: 0)
+        }
     }
 
     override func viewDidDisappear(_ animated: Bool) {

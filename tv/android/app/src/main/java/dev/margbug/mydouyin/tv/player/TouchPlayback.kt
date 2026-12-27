@@ -141,6 +141,23 @@ internal data class TouchStageLayout(
     val fillsParent: Boolean get() = stageSize == null
 }
 
+/** How a stage is drawn while a sheet covers its bottom: scaled about its center, then moved by [dy]. */
+internal data class StageLift(val scale: Float, val dy: Float)
+
+/**
+ * Fits a stage's picture, [pictureTop] down from its top, between [topInset] and the [covered] px a sheet takes at
+ * its bottom (#1686). The bands above and below the picture keep their proportion, so at 0 the stage is untouched.
+ */
+internal fun stageLift(covered: Float, stageHeight: Float, pictureTop: Float, pictureHeight: Float, topInset: Float): StageLift {
+    val top = minOf(topInset, covered)
+    val room = stageHeight - covered - top
+    val scale = minOf(1f, room / pictureHeight)
+    val bands = stageHeight - pictureHeight
+    val shownTop = top + if (bands > 0f) (room - pictureHeight * scale) * pictureTop / bands else 0f
+    val center = stageHeight / 2f
+    return StageLift(scale, shownTop - center - (pictureTop - center) * scale)
+}
+
 /**
  * An upright video on an upright screen fills it under the default 自适应居中, its sides cropped, where fitting it left
  * black bands above and below (iOS `FeedPlayerPool.applyVideoGravity`). 置顶自适应 still shows the whole picture.

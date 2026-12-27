@@ -300,10 +300,11 @@ internal fun PhoneCommentsSheet(
     onVerify: ((Mode, VerifyChallenge, () -> Unit) -> Unit)? = null,
     swipe: CommentSwipe? = null,
     danmaku: DanmakuTab? = null,
+    slide: PhoneSheetSlide = remember { PhoneSheetSlide() },
+    scrimColor: Color = MyDouyinColors.current.scrim,
     onDismiss: () -> Unit,
 ) {
-    val slide = remember { PhoneSheetSlide() }
-    PhoneBottomSheet(onDismiss = onDismiss, detent = 0.68f, containerColor = overVideoSheetColor(), slide = slide) {
+    PhoneBottomSheet(onDismiss = onDismiss, detent = 0.68f, containerColor = overVideoSheetColor(), slide = slide, scrimColor = scrimColor) {
         // The swipe has already carried the sheet out of the window: it closes without sliding down (#1212).
         val gestures = if (swipe == null) Modifier else Modifier.commentSwipe(slide, swipe.onOpenAuthor != null) { toAuthor ->
             onDismiss()

@@ -233,6 +233,12 @@ final class ShortFeedViewController: UIViewController {
     private var requestedMoreAtCount = -1
     /// The comments last opened, kept while their video stays so that they open again as they were left (#1684).
     private var comments: CommentsSheetController?
+    private var liftLink: CADisplayLink?
+    private var stageLift: CGAffineTransform = .identity {
+        didSet {
+            for case let cell as ShortFeedCell in collectionView.visibleCells { cell.stageLift = stageLift }
+        }
+    }
     /// 听抖音: the cover instead of the picture, the sound on through the lock screen, the next video
     /// after each. For the feed's life, as on the desktop.
     private var isListening = false
@@ -554,6 +560,7 @@ final class ShortFeedViewController: UIViewController {
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         let savedIndex = currentIndex
+        stageLift = .identity
         coordinator.animate { _ in
             self.view.layoutIfNeeded()
             let targetSize = self.collectionView.bounds.size
@@ -1583,7 +1590,49 @@ final class ShortFeedViewController: UIViewController {
         }
         // Still sliding out, it cannot be presented again yet.
         guard let comments, comments.presentingViewController == nil else { return }
+        comments.leavesAboveClear = showsVideoAboveComments
         router.presentComments(comments, from: self)
+        liftLink?.invalidate()
+        let link = CADisplayLink(target: self, selector: #selector(followComments))
+        link.add(to: .main, forMode: .common)
+        liftLink = link
+    }
+
+    // MARK: - The video above its comments (#1686)
+
+    /// Upright on a phone: in landscape the sheet leaves too little, and on an iPad it floats in the middle.
+    private var showsVideoAboveComments: Bool {
+        view.bounds.height > view.bounds.width && traitCollection.horizontalSizeClass == .compact
+    }
+
+    /// Every frame while the comments are up: UIKit does not tell where a sheet is as it opens, is dragged and closes.
+    @objc private func followComments() {
+        guard let sheet = presentedViewController as? CommentsSheetController else {
+            liftLink?.invalidate()
+            liftLink = nil
+            stageLift = .identity
+            return
+        }
+        // None before its first frame.
+        guard let shown = sheet.view.layer.presentation(), let stage = view.layer.presentation() else { return }
+        let height = view.bounds.height
+        // The keyboard may push the sheet further up; the video stays where the open sheet left it.
+        let covered = min(max(0, height - stage.convert(shown.bounds, from: shown).minY), height * 0.7)
+        let picture = pool.activeEngine?.videoView.playerLayer.videoRect.height ?? 0
+        stageLift = showsVideoAboveComments ? Self.stageLift(
+            covered: covered, stageHeight: height,
+            pictureHeight: picture > 0 && activeCell?.showsPhotos != true ? min(picture, height) : height,
+            topInset: view.safeAreaInsets.top
+        ) : .identity
+    }
+
+    /// Fits a picture centered on the stage between `topInset` and what a sheet has `covered` of its bottom. At 0 it
+    /// is where it was.
+    static func stageLift(covered: CGFloat, stageHeight: CGFloat, pictureHeight: CGFloat, topInset: CGFloat) -> CGAffineTransform {
+        let top = min(topInset, covered)
+        let room = stageHeight - covered - top
+        let scale = min(1, room / pictureHeight)
+        return CGAffineTransform(translationX: 0, y: top + room / 2 - stageHeight / 2).scaledBy(x: scale, y: scale)
     }
 
     /// Moves within the 合集 playing here; from any other feed it opens over it, so 返回 finds that feed where it was.
@@ -2639,6 +2688,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
 
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let feedCell = cell as? ShortFeedCell, pages.indices.contains(indexPath.item) else { return }
+        feedCell.stageLift = stageLift
         let index = indexPath.item
         if let slotEngine = pool.engine(for: index) {
             feedCell.mountPlayer(slotEngine.videoView)
@@ -2916,6 +2966,10 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let photoStage = ShortPhotoStageView()
     /// Holds the feed's `PlayerVideoView` while this cell is the page being watched.
     private let playerHost = UIView()
+    /// Where the picture and its cover are drawn, away from the comments over them (#1686).
+    var stageLift: CGAffineTransform = .identity {
+        didSet { for picture in [playerHost, stageArtwork, photoStage] { picture.transform = stageLift } }
+    }
     private let danmakuHost = UIView()
     private let bufferingSpinner = UIActivityIndicatorView(style: .large)
     private let errorStack = UIStackView()

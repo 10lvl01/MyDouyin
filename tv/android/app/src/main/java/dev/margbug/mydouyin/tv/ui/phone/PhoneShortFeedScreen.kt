@@ -135,6 +135,7 @@ import dev.margbug.mydouyin.tv.player.isLowRamDevice
 import dev.margbug.mydouyin.tv.player.listenTitleFor
 import dev.margbug.mydouyin.tv.player.onStage
 import dev.margbug.mydouyin.tv.player.resolveTouchStageLayout
+import dev.margbug.mydouyin.tv.player.stageLift
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.RemoteKey
 import dev.margbug.mydouyin.tv.remote.RemoteState
@@ -149,8 +150,10 @@ import dev.margbug.mydouyin.tv.ui.Load
 import dev.margbug.mydouyin.tv.ui.ShortDrawerTab
 import dev.margbug.mydouyin.tv.ui.TouchLayout
 import dev.margbug.mydouyin.tv.ui.designsystem.LocalPhoneSwipeBack
+import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcon
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIconButton
+import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSheetSlide
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneSwipeBackRulesEffect
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneIcons
 import dev.margbug.mydouyin.tv.ui.designsystem.PhoneText
@@ -290,6 +293,8 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
         }
     }
 }
+
+internal const val SHORT_STAGE_TAG = "short_stage"
 
 /** The shell's floating header over the embedded feed, under the status bar. */
 private val EmbeddedHeaderHeight = 60.dp
@@ -503,7 +508,19 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 }
             }
         }
-        val stageOffset = Modifier.matchParentSize().offset { IntOffset(0, slide.offset.roundToInt()) }
+        // Upright, the picture stays in view above the comments, following the sheet as it opens, is dragged and closes (#1686).
+        val lifts = portrait && drawer && host.drawerTab == ShortDrawerTab.COMMENTS
+        val commentsSlide = remember(drawer) { PhoneSheetSlide() }
+        val pictureHeight = layout.stageSize?.height?.takeIf { slides == null } ?: stageHeight
+        val pictureTop = if (layout.alignment == Alignment.TopCenter && slides == null) layout.topPadding else (stageHeight - pictureHeight) / 2
+        val lift = if (!lifts) Modifier else Modifier.graphicsLayer {
+            val covered = (commentsSlide.covered - stageBounds.below).coerceAtLeast(0f)
+            val to = stageLift(covered, size.height, pictureTop.toPx(), pictureHeight.toPx(), topSafeInset.toPx())
+            scaleX = to.scale
+            scaleY = to.scale
+            translationY = to.dy
+        }
+        val stageOffset = Modifier.matchParentSize().offset { IntOffset(0, slide.offset.roundToInt()) }.then(lift).testTag(SHORT_STAGE_TAG)
         slots.stage(coverUrl, stageOffset, !clean, layout)
         WarmFrame(pool, vm, stageOffset)
         EpisodeLoadingCover(vm, coverUrl, slid = page?.key != null && page.key == slide.slidIn, stageOffset)
@@ -806,7 +823,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 )
             }
         } else if (drawer) {
-            FeedSheet(host.embedded) { ShortDrawerSheet(vm, session!!, card, host, comments) }
+            FeedSheet(host.embedded) { ShortDrawerSheet(vm, session!!, card, host, comments, commentsSlide, clear = lifts) }
         }
     }
 }
@@ -1477,7 +1494,16 @@ private fun avatarFor(vm: AppViewModel, session: PlaySession?, card: MediaCard?)
 
 /** Comments, or for a multi-episode drama on the episodes tab, the episode grid. */
 @Composable
-private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: MediaCard?, host: ShortFeedHost, comments: CommentsController?) {
+private fun ShortDrawerSheet(
+    vm: AppViewModel,
+    session: PlaySession,
+    card: MediaCard?,
+    host: ShortFeedHost,
+    comments: CommentsController?,
+    slide: PhoneSheetSlide,
+    /** Leaves what is above the comments undimmed: the video goes on there. */
+    clear: Boolean,
+) {
     if (host.drawerTab == ShortDrawerTab.EPISODES && session.episodes.size > 1) {
         PhoneDramaEpisodeSheet(
             title = session.title,
@@ -1517,7 +1543,10 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
     val swipe = if (session.source == Mode.DOUYIN && vm.commentSwipeGestures) {
         CommentSwipe(if (canOpenCreatorPage(session, card)) playerCreatorOpener(vm) else null)
     } else null
-    PhoneCommentsSheet(comments, vm.client, vm::startVerification, swipe, danmakuTab(vm, session)) { host.closeSheet() }
+    PhoneCommentsSheet(
+        comments, vm.client, vm::startVerification, swipe, danmakuTab(vm, session), slide,
+        scrimColor = if (clear) Color.Transparent else MyDouyinColors.current.scrim,
+    ) { host.closeSheet() }
 }
 
 /** The 弹幕 tab beside the comments of a video with VOD danmaku (#1019): the lines fetched for it, blocked words left out. */

@@ -213,6 +213,8 @@ final class DouyinMix1389Tests: XCTestCase {
             items: ["a", "ep60", "b"].map { harness.card($0) }, startIndex: 1, store: harness.store, router: harness.router
         )
         window = harness.show(feed)
+        // Outside a scene nothing is drawn, nor does a sheet move.
+        window?.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         await waitFor("the video to play", in: window) { self.player(in: feed)?.currentItem != nil }
         try tapComments(in: feed)
         let sheet = try XCTUnwrap(feed.presentedViewController as? CommentsSheetController)
@@ -262,6 +264,27 @@ final class DouyinMix1389Tests: XCTestCase {
         window?.layoutIfNeeded()
         try tapComments(in: feed)
         XCTAssertFalse(feed.presentedViewController === sheet)
+    }
+
+    /// The video moves up clear of the comments, undimmed, a tap on it closes them, and it comes back (#1686).
+    func testTheVideoStaysInViewAboveTheComments() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/play", 200, try await session(routes: "[]"))
+        let (feed, sheet) = try await openComments(harness)
+        let window = try XCTUnwrap(window)
+        let picture = try XCTUnwrap(onScreen(feed.view.shown(PlayerVideoView.self), of: feed).first)
+        func shown() -> CGRect { picture.convert(picture.bounds, to: window) }
+        await waitFor("the sheet to open", in: window) { sheet.transitionCoordinator == nil && shown().height < window.bounds.height * 0.5 }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let sheetTop = sheet.view.convert(sheet.view.bounds, to: window).minY
+        XCTAssertLessThanOrEqual(shown().maxY, sheetTop + 1)
+        XCTAssertGreaterThan(shown().height, sheetTop * 0.6)
+
+        let above = window.hitTest(CGPoint(x: window.bounds.midX, y: sheetTop / 2), with: nil)
+        try XCTUnwrap(above as? UIControl).sendActions(for: .touchUpInside)
+        await waitFor("the video to come back", in: window) {
+            sheet.presentingViewController == nil && abs(shown().height - window.bounds.height) < 1
+        }
     }
 
     func testVideoOutsideAMixHasNoMixTab() async throws {
