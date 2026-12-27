@@ -879,6 +879,8 @@ func newBiliTestApp(t *testing.T, svc bili.Service) (*app, *ui.Tester, *biliOpen
 		posted:       make(chan func(), 128),
 		settingsFile: filepath.Join(dir, "settings.json"),
 		volume:       1,
+		// Most tests look at the side panel, which 关闭, the default, leaves shut.
+		defaultVideoPanel: "comments",
 		newBiliService: func(bili.Config) bili.Service {
 			return svc
 		},
@@ -3125,6 +3127,36 @@ func TestBiliFullScreenPreservedAcrossNavigation(t *testing.T) {
 			}
 		}
 	})
+}
+
+// 打开视频后默认展开右侧面板 off opens a video with the panel shut however wide
+// the window, in the main window and in one of its own; the user still opens
+// it, and it stays open (#1675).
+func TestBiliPanelStaysShutWithTheSettingOff(t *testing.T) {
+	t.Parallel()
+	a, tt := newBiliPlayingApp(t, &stubBiliService{})
+	tt.SetSize(1400, 900)
+	a.defaultVideoPanel = ""
+	v := bili.Video{AID: 301, BVID: "BV1cm0000002", CID: 3002, Title: "另一个视频"}
+	a.biliOpenVideoInMain(v, 0, nil, false)
+	tt.Frame()
+	if a.bili.player.drawerOpen {
+		t.Fatal("the panel opened by itself")
+	}
+	if err := tt.Click("展开侧栏"); err != nil {
+		t.Fatal(err)
+	}
+	a.redrawerMode(modeBili) // moved to another pane, as wide
+	tt.Frame()
+	if !a.bili.player.drawerOpen {
+		t.Fatal("the panel the user opened is shut")
+	}
+
+	bw := a.biliOpenVideoInWindow(nil, v, 0, nil, false)
+	newBiliWinTester(bw, 1400, 900).Frame()
+	if bw.player.drawerOpen {
+		t.Fatal("the panel opened by itself in a window of its own")
+	}
 }
 
 // #285: 全屏 puts the B 站 player's side panel away, as it hides the dock,
