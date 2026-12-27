@@ -2860,6 +2860,11 @@ func (a *app) stage(c *ui.Context, p *page) {
 				a.liveLotteryBadge(c, a.liveChat.lottery)
 			}
 		}
+		if !a.clear && !s.v.IsReplay() && alpha > 0.01 {
+			// The whole height, so that no edge shows where the bar's own begins.
+			ui.Box(c.Key("rail-shade")).Absolute().Top(0).Bottom(0).Right(0).Width(railShadeW).PassThrough().
+				Opacity(alpha).Gradient(railShade.Alpha(0), railShade, 90)
+		}
 		// Lay the overlays out in the space left by the controls in this frame,
 		// including while the comments panel animates the stage width.
 		ui.Column(c.Key("stage-hud")).Absolute().Top(0).Bottom(0).Left(0).Right(0).PassThrough().Children(func() {
@@ -3086,6 +3091,12 @@ func (a *app) briefCaption(s *slot, alpha float32, active bool) bool {
 }
 
 var captionShade = ui.RGBA(0, 0, 0, 0.55)
+
+// railShade darkens the video toward its right edge, under the rail, whose
+// white icons and counts a white picture otherwise swallows (#1672).
+var railShade = ui.RGBA(0, 0, 0, 0.62)
+
+const railShadeW = 180
 
 func (a *app) caption(c *ui.Context, p *page, s *slot, stageH, alpha float32, active bool) bool {
 	if isLocalVideo(s.v) {
