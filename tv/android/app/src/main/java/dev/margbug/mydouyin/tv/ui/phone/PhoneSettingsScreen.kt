@@ -352,6 +352,8 @@ private fun SettingsMainList(
                     )
                 }
                 PhoneHairlineDivider()
+                SettingsValueRow(PhoneIcons.Grid, "应用图标", vm.appIcon.label) { openPicker(appIconPicker(vm)) }
+                PhoneHairlineDivider()
                 SettingsValueRow(PhoneIcons.Discover, "默认启动平台", vm.modeInfo(effectiveDefaultMode(s, hidden, vm.modes)).label) {
                     openPicker(defaultModePicker(vm))
                 }

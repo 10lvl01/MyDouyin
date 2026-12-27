@@ -7419,6 +7419,9 @@ func Run() error {
 			windowOptions.Width, windowOptions.Height = r.Width, r.Height
 		}
 		a.win = a.newWindow(windowOptions)
+		if a.taskMgrIcon != nil {
+			a.syncDockIcon()
+		}
 		a.restoreLaunchWindow(runtime.GOOS)
 		a.healWindowBounds(runtime.GOOS)
 		// Restore local account state after a.win exists so Bilibili's image

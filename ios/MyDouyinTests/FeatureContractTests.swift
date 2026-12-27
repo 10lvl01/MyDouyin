@@ -5,6 +5,18 @@ import XCTest
 /// Go core, where offline playback reads its file from, and every QR form a desktop may show.
 final class FeatureContractTests: XCTestCase {
 
+    // MARK: - App icon
+
+    /// 设置 → 应用图标 (#1650) can only switch to icons the build put in the app.
+    func testEveryModeIconIsInTheApp() throws {
+        let icons = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])
+        let alternates = try XCTUnwrap(icons["CFBundleAlternateIcons"] as? [String: Any])
+        XCTAssertEqual(Set(alternates.keys), Set(ModeID.builtins.compactMap(AppIconViewController.alternateName)))
+        for mode in ModeID.builtins {
+            XCTAssertNotNil(UIImage(named: mode.iconAssetName), mode.rawValue)
+        }
+    }
+
     // MARK: - Companion pairing QR
 
     func testPairQRParsesEveryForm() {

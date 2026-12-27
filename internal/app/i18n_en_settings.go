@@ -939,4 +939,12 @@ var enTextSettings = map[string]string{
 	"已恢复默认图标": "Restored the default icon",
 	"更换图标失败：%s": "Couldn't change the icon: %s",
 	"这个程序里没有图标": "This program has no icon",
+	"可选图片、.ico 或从 .exe 提取，Dock 和菜单栏图标立即更换": "Pick a picture or an .ico, or take it from an .exe. The Dock and menu bar icons change at once",
+	"已更换 Dock 和菜单栏图标": "Changed the Dock and menu bar icons",
+	// 应用图标 (#1650)
+	"应用图标": "App icon",
+	"使用内置模式的图标。窗口、任务栏和托盘立即更换，任务管理器在重启应用后更换": "Use a built-in mode's icon. Windows, the taskbar and the tray change at once; Task Manager changes after a restart",
+	"使用内置模式的图标，Dock 和菜单栏图标立即更换": "Use a built-in mode's icon. The Dock and menu bar icons change at once",
+	"%s图标（当前）": "%s icon (current)",
+	"%s图标": "%s icon",
 }

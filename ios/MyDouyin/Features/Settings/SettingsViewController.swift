@@ -34,12 +34,16 @@ final class SettingsViewController: UIViewController {
 
     private enum AppearanceRow: Int, CaseIterable {
         case theme
+        case appIcon
         case defaultMode
         case launchPage
         case ambientGlow
         case shortVideoScale
         case shortCaption
     }
+
+    /// A Mac has no alternate icons.
+    private let appearanceRows = AppearanceRow.allCases.filter { $0 != .appIcon || UIApplication.shared.supportsAlternateIcons }
 
     private enum PlaybackRow: Int, CaseIterable {
         case defaultSpeed
@@ -561,7 +565,7 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
         guard let sec = Section(rawValue: section) else { return 0 }
         switch sec {
         case .companion: return 2 + BackupFile.allCases.count
-        case .appearance: return AppearanceRow.allCases.count
+        case .appearance: return appearanceRows.count
         case .playback: return PlaybackRow.allCases.count
         case .platforms: return PlatformRow.allCases.count + configurablePluginModes.count
         case .about: return AboutRow.allCases.count
@@ -612,8 +616,7 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
             return cell
 
         case .appearance:
-            guard let row = AppearanceRow(rawValue: indexPath.row) else { return UITableViewCell() }
-            switch row {
+            switch appearanceRows[indexPath.row] {
             case .theme:
                 let cell = tableView.dequeueReusableCell(
                     withIdentifier: SettingsAppearanceCell.reuseId,
@@ -624,6 +627,20 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
                         self?.store.settings.appearance = mode
                     }
                 }
+                return cell
+
+            case .appIcon:
+                let cell = tableView.dequeueReusableCell(
+                    withIdentifier: SettingsValueCell.reuseId,
+                    for: indexPath
+                ) as! SettingsValueCell
+                cell.configure(
+                    symbol: "app",
+                    badgeColor: SettingsPalette.cobalt,
+                    title: "应用图标",
+                    value: AppIconViewController.current.label,
+                    showsDisclosure: true
+                )
                 return cell
 
             case .defaultMode:
@@ -963,10 +980,11 @@ extension SettingsViewController: UITableViewDataSource, UITableViewDelegate {
             router.openCompanion(from: self)
 
         case .appearance:
-            guard let row = AppearanceRow(rawValue: indexPath.row) else { return }
-            switch row {
+            switch appearanceRows[indexPath.row] {
             case .theme:
                 presentAppearancePicker(from: indexPath)
+            case .appIcon:
+                navigationController?.pushViewController(AppIconViewController(), animated: true)
             case .defaultMode:
                 presentDefaultModePicker(from: indexPath)
             case .launchPage:

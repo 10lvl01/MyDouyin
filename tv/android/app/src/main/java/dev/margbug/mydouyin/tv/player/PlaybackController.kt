@@ -290,7 +290,7 @@ class PlaybackController(
     private var endedFired = false
     /** True while paused by the sleep timer, so [suspend] tears down instead of keeping audio alive. */
     private var pausedForSleep = false
-    /** True while [MainActivity.onStop] left pure-audio Ximalaya playback running in the background. */
+    /** True while [AppActivity.onStop] left pure-audio Ximalaya playback running in the background. */
     private var suspendedInBackground = false
     private var audioServiceRunning = false
     private var lastAudioNotifTitle = ""

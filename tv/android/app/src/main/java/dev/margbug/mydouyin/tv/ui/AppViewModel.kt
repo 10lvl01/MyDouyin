@@ -1352,6 +1352,17 @@ class AppViewModel internal constructor(
         modePreferences.edit().putBoolean(PREF_LIQUID_GLASS_DOCK, on).apply()
     }
 
+    internal var appIcon by mutableStateOf(AppIcon.current(app))
+        private set
+
+    /** 应用图标 (#1650): the home screen's entry changes at once; the launcher redraws it in a moment. */
+    internal fun chooseAppIcon(icon: AppIcon) {
+        if (icon == appIcon) return
+        icon.apply(getApplication<Application>())
+        appIcon = icon
+        showToast("应用图标已换成${icon.label}，桌面稍后更新")
+    }
+
     /** Saves B站空降助手's server; Core says what is wrong with an address it cannot ask (#1140). */
     fun saveBiliSponsorServer(raw: String) = saveSettings({ it.copy(biliSponsorServer = raw.trim()) }) {
         showToast(if (raw.isBlank()) "已清除空降助手服务器" else "空降助手服务器已保存")
@@ -3413,7 +3424,7 @@ class AppViewModel internal constructor(
         }
     }
 
-    /** `mydouyin://mode/<id>`, `search`, `library` and `settings` (parsed by MainActivity): leaves any overlay for that tab. */
+    /** `mydouyin://mode/<id>`, `search`, `library` and `settings` (parsed by AppActivity): leaves any overlay for that tab. */
     fun openDeepLink(link: DeepLink) {
         leaveOverlays()
         when (link) {

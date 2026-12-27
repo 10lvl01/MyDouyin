@@ -221,7 +221,7 @@ class PhoneOverlay1032UiTest {
         }
         compose.onNodeWithTag(SHORT_RAIL_TAG).assertDoesNotExist()
         assertEquals(0, tabs())
-        // As MainActivity's back handler sends it.
+        // As AppActivity's back handler sends it.
         compose.runMain {
             vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN))
             vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.UP))

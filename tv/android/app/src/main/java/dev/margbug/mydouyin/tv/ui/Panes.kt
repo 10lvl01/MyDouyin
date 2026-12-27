@@ -1297,6 +1297,7 @@ private fun LazyListScope.generalSettingsItems(
         }
     }
     item { SettingRow("界面模式", vm.interfaceMode.label) { vm.cycleInterfaceMode() } }
+    item(key = "app-icon") { TvAppIconSetting(vm) }
     item {
         if (isTv) {
             SettingRow("播放时间显示", vm.tvPlayerClockMode.label) { vm.cycleTvPlayerClockMode() }

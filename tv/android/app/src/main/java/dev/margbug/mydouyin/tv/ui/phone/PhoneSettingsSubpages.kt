@@ -77,6 +77,8 @@ import dev.margbug.mydouyin.tv.player.MOBILE_DATA_MAX_HEIGHTS
 import dev.margbug.mydouyin.tv.player.mobileDataQualityLabel
 import dev.margbug.mydouyin.tv.player.PlaybackController
 import dev.margbug.mydouyin.tv.player.danmakuLinesLabel
+import dev.margbug.mydouyin.tv.ui.AppIcon
+import dev.margbug.mydouyin.tv.ui.AppIconTile
 import dev.margbug.mydouyin.tv.ui.AppViewModel
 import dev.margbug.mydouyin.tv.ui.DOUYIN_FILTERED_RUN_CAP
 import dev.margbug.mydouyin.tv.ui.DouyinRecommendOrient
@@ -134,7 +136,7 @@ internal enum class SettingsSubpage(val title: String) {
 
 // ------------------------------------------------------------------ option pickers
 
-internal data class PickerOption(val key: String, val label: String, val description: String? = null)
+internal data class PickerOption(val key: String, val label: String, val description: String? = null, val icon: AppIcon? = null)
 
 /** One option sheet: every choice with its description, the current one checked; picking applies it. */
 internal class SettingsPicker(
@@ -246,6 +248,14 @@ internal fun interfaceModePicker(vm: AppViewModel): SettingsPicker = SettingsPic
     options = InterfaceMode.entries.map { PickerOption(it.id, it.label, it.hint) },
     selected = vm.interfaceMode.id,
     onSelect = { vm.chooseInterfaceMode(InterfaceMode.fromId(it)) },
+)
+
+internal fun appIconPicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
+    title = "应用图标",
+    message = "桌面稍后更新；有的桌面会把图标移到最后，或需要重新拖回原来的位置",
+    options = AppIcon.entries.map { PickerOption(it.name, it.label, icon = it) },
+    selected = vm.appIcon.name,
+    onSelect = { vm.chooseAppIcon(AppIcon.valueOf(it)) },
 )
 
 internal fun videoScalePicker(vm: AppViewModel): SettingsPicker = SettingsPicker(
@@ -455,6 +465,7 @@ internal fun PhoneOptionPickerSheet(picker: SettingsPicker, onDismiss: () -> Uni
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        option.icon?.let { AppIconTile(it, 40.dp) }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             PhoneText(
                                 option.label,
