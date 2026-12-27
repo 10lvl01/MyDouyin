@@ -2460,6 +2460,9 @@ func (p *streamProxy) registerAt(ctx context.Context, host, source string, opts 
 				return "", nil, errors.New("media: invalid HLS playlist")
 			}
 			playlistText := string(body)
+			if route.split != nil {
+				playlistText = route.unwrapHLS(playlistText, playlistURL)
+			}
 			if route.filterAds {
 				playlistText, _ = filterM3U8Ads(playlistText)
 			}
@@ -2845,7 +2848,7 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		VideoDiagf("proxy %s range=%q cachedHead=false", r.Method, r.Header.Get("Range"))
 		target = route.currentSource()
-		if r.Method == http.MethodGet {
+		if r.Method == http.MethodGet && r.Header.Get(subtitleAudioHeader) == "" {
 			route.mu.Lock()
 			body, ct, at := route.cachedBody, route.cachedType, route.cachedAt
 			route.cachedBody = nil
@@ -2893,7 +2896,8 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	stop := context.AfterFunc(route.ctx, cancel)
 	defer stop()
 
-	if route.split != nil && route.split.current() == splitOn && r.Method == http.MethodGet && leaf == "seg.ts" {
+	_, wrapped := route.split.unwrapped(target)
+	if (wrapped || route.split != nil && route.split.current() == splitOn) && r.Method == http.MethodGet && (leaf == "seg.ts" || remuxPlan != nil) {
 		// The picture alone, cut from the segment audio.ts plays the sound of.
 		ts, err := route.split.segment(target, route.fetchTS)
 		if err != nil {
@@ -2902,6 +2906,10 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if route.split.accept(ts) && r.Header.Get(subtitleAudioHeader) == "" {
 			ts = stripTS(ts, false)
+		}
+		if remuxPlan != nil {
+			serveRemuxedTS(w, r, ts, remuxPlan)
+			return
 		}
 		serveBytesWithRange(w, r, "video/mp2t", ts)
 		return
@@ -2938,17 +2946,8 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "segment read failed", http.StatusBadGateway)
 			return
 		}
-		seqIdx, _ := strconv.Atoi(r.URL.Query().Get("seq"))
-		if seqIdx < 0 {
-			seqIdx = 0
-		}
 		route.sampleSegmentAudio(tsBytes, "ts")
-		fmp4, err := remuxTSToFMP4(tsBytes, uint32(seqIdx+1), remuxPlan)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		serveBytesWithRange(w, r, "video/iso.segment", fmp4)
+		serveRemuxedTS(w, r, tsBytes, remuxPlan)
 		return
 	}
 
@@ -3101,6 +3100,9 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		playlistText := string(body)
+		if route.split != nil {
+			playlistText = route.unwrapHLS(playlistText, resp.Request.URL)
+		}
 		if route.filterAds {
 			playlistText, _ = filterM3U8Ads(playlistText)
 		}
@@ -3117,7 +3119,13 @@ func (p *streamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				playlistAddr = cur
 			}
 		}
-		rewritten := route.rewritePlaylist(reqCtx, playlistText, resp.Request.URL, playlistAddr, token)
+		var rewritten string
+		if r.Header.Get(subtitleAudioHeader) != "" {
+			// As TS: a split stream's fMP4 has no sound to transcribe.
+			rewritten = route.rewriteM3U8(playlistText, resp.Request.URL, playlistAddr, token)
+		} else {
+			rewritten = route.rewritePlaylist(reqCtx, playlistText, resp.Request.URL, playlistAddr, token)
+		}
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Content-Length", strconv.Itoa(len(rewritten)))
 		w.Header().Set("Cache-Control", "no-store")

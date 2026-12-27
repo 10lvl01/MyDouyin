@@ -1,5 +1,6 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
+import dev.margbug.mydouyin.tv.ui.commentTargetId
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -90,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import dev.margbug.mydouyin.tv.LocalPipController
 import dev.margbug.mydouyin.tv.core.DanmakuItem
 import dev.margbug.mydouyin.tv.core.DanmakuMode
+import dev.margbug.mydouyin.tv.core.DramaInfo
 import dev.margbug.mydouyin.tv.core.InteractAction
 import dev.margbug.mydouyin.tv.core.MediaCard
 import dev.margbug.mydouyin.tv.core.Mode
@@ -129,6 +131,7 @@ import dev.margbug.mydouyin.tv.player.feedPoolCapacity
 import dev.margbug.mydouyin.tv.player.forVideo
 import dev.margbug.mydouyin.tv.player.isLowRamDevice
 import dev.margbug.mydouyin.tv.player.listenTitleFor
+import dev.margbug.mydouyin.tv.player.onStage
 import dev.margbug.mydouyin.tv.player.resolveTouchStageLayout
 import dev.margbug.mydouyin.tv.remote.KeyInput
 import dev.margbug.mydouyin.tv.remote.RemoteKey
@@ -162,6 +165,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import kotlin.math.abs
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 /** The video's own pieces, which stay in PlayerScreens: the stage (surface, cover, danmaku, captions) and the wheel. */
@@ -280,15 +284,14 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
         if (refreshing) {
             TopPill(
                 "正在刷新…",
-                Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = embeddedHeaderHeight(vm)),
+                Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = EmbeddedHeaderHeight),
             )
         }
     }
 }
 
 /** The shell's floating header over the embedded feed, under the status bar. */
-@Composable
-private fun embeddedHeaderHeight(vm: AppViewModel): Dp = if (vm.channelsOnOwnRow()) 60.dp + ChannelRowHeight else 60.dp
+private val EmbeddedHeaderHeight = 60.dp
 
 /**
  * The embedded feed's stage: the cover until the first frame, then the shared player's surface, and
@@ -307,14 +310,14 @@ private fun embeddedStageSlots(vm: AppViewModel): ShortStageSlots = remember(vm)
                 DanmakuLayer(
                     pb, vm.settings, pb.session?.isLive == true,
                     Modifier.align(Alignment.TopCenter)
-                        .touchDanmakuArea(header = if (landscape && vm.cleanScreenChromeHidden) 0.dp else embeddedHeaderHeight(vm)),
+                        .touchDanmakuArea(header = if (landscape && vm.cleanScreenChromeHidden) 0.dp else EmbeddedHeaderHeight),
                 )
                 // The hold for 2× shows its badge here too, under the shell's header (#1070).
                 if (pb.boosted) {
                     SpeedBoostBadge(
                         Modifier.align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                            .padding(top = embeddedHeaderHeight(vm) + 12.dp),
+                            .padding(top = EmbeddedHeaderHeight + 12.dp),
                     )
                 }
             }
@@ -461,7 +464,9 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
             WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(this).toDp()
         }
         // The embedded feed sits under the shell's floating header.
-        val topChrome = topSafeInset + if (host.embedded) embeddedHeaderHeight(vm) else 52.dp
+        val topChrome = topSafeInset + if (host.embedded) EmbeddedHeaderHeight else 52.dp
+        val stageWidth = maxWidth
+        val stageHeight = maxHeight
         val layout = resolveTouchStageLayout(vm.playingVideoScale.forVideo(pb.isLandscapeVideo), maxWidth, maxHeight, pb.videoAspect, topSafeInset)
         if (!portrait && !layout.fillsParent && !vm.settings.oledPureBlack && coverUrl.isNotEmpty()) {
             Cover(coverUrl, Modifier.matchParentSize().blur(48.dp), alpha = 0.32f)
@@ -481,7 +486,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         .background(Color.Black),
                 ) {
                     if (neighbor is MediaCard) {
-                        val scale = vm.shortVideoScale(neighbor.source).forVideo(PlaybackController.expectedAspectFor(neighbor) > 1f)
+                        val aspect = PlaybackController.expectedAspectFor(neighbor)
+                        val scale = vm.shortVideoScale(neighbor.source).forVideo(aspect > 1f).onStage(stageWidth, stageHeight, aspect)
                         Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = scale.coverContentScale())
                     } else {
                         EpisodeSlideCard(coverUrl, at + 1, loading = false, modifier = Modifier.fillMaxSize())
@@ -692,13 +698,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                     holdingBoost = false
                     pb.boost(false)
                 },
-                onLock = {
-                    lock = TouchLock.OPEN.iconTapped()
-                    vm.showToast("已锁定屏幕")
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(
-                    bottom = if (host.embedded && session.source == Mode.HONGGUO && !fullScreenButton) PhoneDockBottomClearance else 0.dp,
-                ),
+                paused = userPaused || !pb.isPlaying && pb.player?.playWhenReady == false,
+                onPlayPause = ::playPause,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                dockRoom = if (host.embedded && vm.dockOverFeed() && !fullScreenButton) Modifier.aboveDock() else Modifier,
             )
             if (fullScreenButton) {
                 PhoneIconButton(
@@ -762,6 +765,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         context = context,
                         toggleClean = { setClean(!clean) },
                         onDouyinShare = { douyinShareOpen = true },
+                        onLock = {
+                            lock = TouchLock.OPEN.iconTapped()
+                            vm.showToast("已锁定屏幕")
+                        },
                     ),
                     onDismiss = host.closeSheet,
                 )
@@ -986,9 +993,11 @@ private fun ShortBottomChrome(
     /** A hold on the rail, with where it is in the window. */
     onRailHold: (Offset) -> Unit,
     onRailRelease: () -> Unit,
-    /** 锁屏 (#1119). */
-    onLock: () -> Unit,
+    paused: Boolean,
+    onPlayPause: () -> Unit,
     modifier: Modifier,
+    /** Lifts the controls over the shell's dock; the shade behind them still runs to the bottom of the screen. */
+    dockRoom: Modifier,
 ) {
     val drama = mode == ShortCellMode.DRAMA_BINGE || mode == ShortCellMode.DRAMA_RECOMMEND
     val author = session.author.ifBlank { card?.author.orEmpty() }
@@ -1001,6 +1010,7 @@ private fun ShortBottomChrome(
     Column(
         modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000))))
+            .then(dockRoom)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(start = 14.dp, end = 10.dp, top = 40.dp, bottom = 4.dp),
     ) {
@@ -1024,18 +1034,22 @@ private fun ShortBottomChrome(
                         )
                     }
                 }
-                Row(
-                    Modifier.testTag(SHORT_PILLS_TAG).alpha(controlsOpacity),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (session.danmaku.supported && mode != ShortCellMode.LIVE) {
-                        DanmakuToggle(vm.settings.danmakuEnabled) { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) } }
+                // A drama's 弹 is in its control bar below.
+                if (!drama) {
+                    Row(
+                        Modifier.testTag(SHORT_PILLS_TAG).alpha(controlsOpacity),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (session.danmaku.supported && mode != ShortCellMode.LIVE) {
+                            DanmakuToggle(vm.settings.danmakuEnabled) { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) } }
+                        }
+                        if (turn != null) TurnPills(turn, vm.playback)
                     }
-                    if (turn != null) TurnPills(turn, vm.playback)
-                    OverVideoPill("锁屏", PhoneIcons.Lock, onClick = onLock)
                 }
-                if (look.captionShown) {
+                if (look.captionShown && drama) {
+                    DramaCaption(vm, session, card, Modifier.testTag(SHORT_CAPTION_TAG).alpha(look.captionAlpha))
+                } else if (look.captionShown) {
                     Column(
                         Modifier.testTag(SHORT_CAPTION_TAG).alpha(look.captionAlpha),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1043,7 +1057,7 @@ private fun ShortBottomChrome(
                         if (author.isNotBlank() && mode != ShortCellMode.LIVE) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 PhoneText(
-                                    if (drama) author else "@$author",
+                                    "@$author",
                                     Modifier.weight(1f, fill = false)
                                         .then(if (canOpenCreator) Modifier.clickable(onClick = vm::openCurrentPlayerCreator) else Modifier),
                                     style = onVideo(PhoneTypography.label.copy(fontSize = 16.sp)),
@@ -1061,24 +1075,16 @@ private fun ShortBottomChrome(
                         }
                     }
                 }
-                if (drama) {
-                    Column(
-                        Modifier.testTag(SHORT_DRAMA_BAR_TAG).alpha(controlsOpacity),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (session.source == Mode.HONGGUO) DramaPills(session, vm::collectFromPlayer)
-                        DramaBar(
-                            session = session,
-                            embedded = host.embedded,
-                            onEpisodes = { if (host.embedded) vm.openDramaBinge() else host.openDrawer(ShortDrawerTab.EPISODES) },
-                            onOptions = host.openOptions,
-                            onDetail = vm::openCurrentPlayerDetail,
-                        )
-                    }
-                }
+            }
+            // 红果's session counts no comments: read the episode's total once the viewer has stayed on it.
+            val episode = if (session.source == Mode.HONGGUO) commentTargetId(session) else null
+            if (episode != null) LaunchedEffect(episode) {
+                delay(500)
+                vm.loadCommentTotal(session)
             }
             if (look.railShown) PhoneShortRail(
                 mode = mode,
+                commentCount = episode?.let { vm.commentTotals[it] } ?: session.actions.commentCount,
                 session = session,
                 authorName = author,
                 avatarUrl = avatarFor(vm, session, card),
@@ -1101,9 +1107,58 @@ private fun ShortBottomChrome(
                 ),
             )
         }
+        if (drama) {
+            DramaBar(
+                session = session,
+                embedded = host.embedded,
+                paused = paused,
+                speed = vm.playback.speed,
+                danmakuOn = vm.settings.danmakuEnabled,
+                onPlayPause = onPlayPause,
+                onDanmaku = { vm.updateSettings { it.copy(danmakuEnabled = !it.danmakuEnabled) } },
+                onOptions = host.openOptions,
+                onQuality = { vm.switchQuality(it) },
+                onSpeed = { vm.playback.setPlaybackSpeed(it) },
+                onEpisodes = { if (host.embedded) vm.openDramaBinge() else host.openDrawer(ShortDrawerTab.EPISODES) },
+                modifier = Modifier.padding(end = 4.dp, top = 2.dp).testTag(SHORT_DRAMA_BAR_TAG).alpha(controlsOpacity),
+            )
+        }
         if (slides != null) PhotoProgressRow(slides, Modifier.alpha(controlsOpacity))
         if (durationMs > 0L) FeedProgressRow(positionMs, durationMs, scrubMs, onScrub, onSeek, look, progressHidden)
     }
+}
+
+/**
+ * A drama's words over its picture, as iOS has them: the title, which opens its page, the season and score in one
+ * quiet line (#1122), then the synopsis.
+ */
+@Composable
+private fun DramaCaption(vm: AppViewModel, session: PlaySession, card: MediaCard?, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val title = session.title.ifBlank { card?.title.orEmpty() }
+        if (!vm.modeInfo(session.source).player.hidesTitle && title.isNotBlank()) {
+            PhoneText(
+                "$title ›",
+                Modifier.testTag(SHORT_TITLE_TAG).clickable(onClickLabel = "详情", role = Role.Button, onClick = vm::openCurrentPlayerDetail),
+                style = onVideo(PhoneTypography.label.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold)),
+                maxLines = 2,
+            )
+        }
+        val meta = dramaMetaLine(session.drama)
+        if (meta.isNotEmpty()) PhoneText(meta, style = onVideo(PhoneTypography.meta.copy(fontSize = 13.sp)).copy(color = Color(0xB8FFFFFF)), maxLines = 1)
+        ExpandableCaption((card?.extra?.get("abstract") as? JsonPrimitive)?.contentOrNull.orEmpty().ifBlank { session.description })
+    }
+}
+
+internal const val SHORT_TITLE_TAG = "short_title"
+
+/** 第 2/3 季 · 9.2 分, or whichever of the two the drama has. */
+internal fun dramaMetaLine(drama: DramaInfo?): String {
+    val score = drama?.score.orEmpty().trim()
+    return listOfNotNull(
+        drama?.takeIf { it.seasonCount > 1 }?.let { "第 ${it.seasonNumber}/${it.seasonCount} 季" },
+        score.takeIf { it.isNotEmpty() }?.let { if (it.toDoubleOrNull() != null) "$it 分" else it },
+    ).joinToString(" · ")
 }
 
 /** Expandable video description under the title for Bili vertical videos (#811). */
@@ -1458,7 +1513,9 @@ private fun moreActions(
     context: Context,
     toggleClean: () -> Unit,
     onDouyinShare: () -> Unit = {},
+    onLock: () -> Unit,
 ) = ShortMoreActions(
+    onLock = onLock,
     onQuality = { vm.switchQuality(it.id) },
     onSpeed = { vm.playback.setPlaybackSpeed(it) },
     onScale = { mode ->

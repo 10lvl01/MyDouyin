@@ -577,7 +577,7 @@ func (h *hongguoMode) track(ctx context.Context, filter url.Values) (FeedPage, e
 		out.Items, err = h.trackRecent(ctx, signedIn, filter.Get("fold") == "1")
 	case "reservations":
 		if !signedIn {
-			return FeedPage{}, ErrNeedLogin("登录红果短剧后查看预约")
+			return FeedPage{}, ErrNeedLogin("登录红果后查看预约")
 		}
 		out.Items, err = h.trackReservations(ctx)
 	default:
@@ -1904,7 +1904,7 @@ func (h *hongguoMode) Danmaku(ctx context.Context, id string, ep, seg int) ([]Da
 // in, as the desktop's hgToggleFavorite and hgSyncFavorite.
 func (h *hongguoMode) Interact(ctx context.Context, in Interaction) (PlayActions, error) {
 	if in.Action != "collect" {
-		return PlayActions{}, ErrUnsupported("红果短剧只支持追剧")
+		return PlayActions{}, ErrUnsupported("红果只支持追剧")
 	}
 	id := strings.TrimSpace(in.ID)
 	if id == "" {
@@ -2351,7 +2351,7 @@ func (c *Core) hongguo() (*hongguoMode, error) {
 	}
 	h, ok := a.(*hongguoMode)
 	if !ok {
-		return nil, ErrUnsupported("红果短剧尚未接入")
+		return nil, ErrUnsupported("红果尚未接入")
 	}
 	return h, nil
 }

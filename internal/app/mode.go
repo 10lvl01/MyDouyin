@@ -1117,7 +1117,7 @@ type modeGroupDef struct {
 
 var modeGroupDefs = [modeGroupCount]modeGroupDef{
 	modeGroupShort:   {modeGroupShort, "短视频", "短视频", []appMode{modeDouyin, modeTikTok}},
-	modeGroupHongguo: {modeGroupHongguo, "红果短剧", "红果", []appMode{modeHongguo}},
+	modeGroupHongguo: {modeGroupHongguo, "红果", "红果", []appMode{modeHongguo}},
 	modeGroupVideo:   {modeGroupVideo, "视频社区", "长视频", []appMode{modeBili, modeYouTube}},
 	modeGroupVOD:     {modeGroupVOD, "影视剧集", "影视", []appMode{modeRenren, modeTVBox}},
 	modeGroupLive:    {modeGroupLive, "聚合直播", "聚合直播", []appMode{modeLive}},

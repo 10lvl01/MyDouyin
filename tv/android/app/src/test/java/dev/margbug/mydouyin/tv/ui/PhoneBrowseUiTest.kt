@@ -1,5 +1,7 @@
 package dev.margbug.mydouyin.tv.ui
 
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performScrollToIndex
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -295,7 +297,7 @@ class PhoneBrowseUiTest {
     }
 
     @Test
-    fun biliHomeRefreshHeaderAndDiscoverTapReturnEditorialFeedToTop() {
+    fun biliHomePullReloadsAndDiscoverTapOpensTheSwitcher() {
         val feedCalls = AtomicInteger()
         core.route = { req, _ ->
             when (req.requestUrl!!.encodedPath) {
@@ -317,14 +319,13 @@ class PhoneBrowseUiTest {
 
         val verticalScroll = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
         compose.onNode(hasScrollToIndexAction() and verticalScroll).performScrollToNode(hasText("B站视频10"))
-        compose.onNodeWithContentDescription("刷新").performClick()
+        compose.onNode(hasScrollToIndexAction() and verticalScroll).performScrollToIndex(0).performTouchInput { swipeDown() }
         core.await { feedCalls.get() >= 2 && !vm.browseRefreshing }
         compose.onNodeWithText("B站视频0").assertIsDisplayed()
 
-        compose.onNode(hasScrollToIndexAction() and verticalScroll).performScrollToNode(hasText("B站视频10"))
+        // 发现 again opens the platform switcher (iOS), not another reload.
         compose.onNodeWithText("发现").performClick()
-        core.await { feedCalls.get() >= 3 && !vm.browseRefreshing }
-        compose.onNodeWithText("B站视频0").assertIsDisplayed()
+        compose.onNodeWithText("切换平台").assertIsDisplayed()
     }
 
     @Test

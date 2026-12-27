@@ -4809,6 +4809,17 @@ class AppViewModel internal constructor(
         replyThreads = ReplyThreads()
     }
 
+    /** Comment totals by [commentTargetId], for a play session that carries no count of its own (红果's). */
+    val commentTotals = mutableStateMapOf<String, Long>()
+
+    /** Reads [s]'s comment total off the first page of its comments, once. */
+    suspend fun loadCommentTotal(s: PlaySession) {
+        val c = client ?: return
+        val target = commentTargetId(s)
+        if (target in commentTotals) return
+        runCatching { c.comments(s.source, target).total }.onSuccess { commentTotals[target] = it }
+    }
+
     fun loadComments(force: Boolean = false) {
         val s = playback.session ?: return
         val c = client ?: return
