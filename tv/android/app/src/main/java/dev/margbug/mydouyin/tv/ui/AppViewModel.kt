@@ -3579,23 +3579,27 @@ class AppViewModel internal constructor(
         playingId: String = "",
         authorToken: String = "",
     ) {
-        val id = authorId.trim()
-        if (id.isEmpty()) {
+        openCreator(
+            CreatorUi(
+                source = source,
+                authorId = authorId.trim(),
+                initialName = name,
+                initialAvatar = avatar,
+                initialSubtitle = subtitle,
+                followedOverride = followed,
+                playingId = playingId,
+                authorToken = authorToken,
+                videoWaterfall = touchRouting && source.isTwitter,
+            ),
+        )
+    }
+
+    internal fun openCreator(ui: CreatorUi) {
+        if (ui.authorId.isEmpty()) {
             showToast("暂无法打开该作者主页")
             return
         }
-        if (unlockFirst(source) { openCreator(source, authorId, name, avatar, subtitle, followed, playingId, authorToken) }) return
-        val ui = CreatorUi(
-            source = source,
-            authorId = id,
-            initialName = name,
-            initialAvatar = avatar,
-            initialSubtitle = subtitle,
-            followedOverride = followed,
-            playingId = playingId,
-            authorToken = authorToken,
-            videoWaterfall = touchRouting && source.isTwitter,
-        )
+        if (unlockFirst(ui.source) { openCreator(ui) }) return
         beginPhoneRoute()
         coveredShortFeed()?.let(phoneNav::push)
         creator = ui
@@ -3642,7 +3646,7 @@ class AppViewModel internal constructor(
     }
 
     /** An author has one feed: one that opened at another video than [ui] is read again. */
-    private fun ensureCreatorFeed(ui: CreatorUi) {
+    internal fun ensureCreatorFeed(ui: CreatorUi) {
         val at = feeds[feedKey(ui.source, ui.channel)]?.filter?.get("at").orEmpty()
         if (at == ui.playingId) ensureFeed(ui.source, ui.channel, ui.filter) else loadFeed(ui.source, ui.channel, ui.filter)
     }
@@ -3754,9 +3758,14 @@ class AppViewModel internal constructor(
     }
 
     fun openCurrentPlayerCreator() {
+        playerCreator()?.let(::openCreator)
+    }
+
+    /** The page of the author of what plays. */
+    internal fun playerCreator(): CreatorUi? {
         val s = playback.session
         val card = playbackQueue?.current ?: playOrigin
-        val source = s?.source ?: card?.source ?: return
+        val source = s?.source ?: card?.source ?: return null
         val authorId = s?.let(::authorIdOf).orEmpty().ifEmpty { card?.creatorAuthorId.orEmpty() }
         val name = s?.author?.ifEmpty { null } ?: card?.author.orEmpty()
         val avatar = s?.authorAvatar?.ifEmpty { null } ?: card?.authorAvatarUrl.orEmpty()
@@ -3764,9 +3773,9 @@ class AppViewModel internal constructor(
         // On phones 抖音's page opens at the video (#1399). A live room, a 合集 card and a 私信 video
         // (live:, mix:, dmvideo:) are not among the author's works.
         val videoId = s?.takeIf { touchRouting && source == Mode.DOUYIN }?.let(::commentTargetId).orEmpty()
-        openCreator(
-            source, authorId, name, avatar, followed = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
-            authorToken = authorToken,
+        return CreatorUi(
+            source, authorId.trim(), name, avatar, followedOverride = s?.actions?.followed, playingId = videoId.takeUnless { ':' in it }.orEmpty(),
+            authorToken = authorToken, videoWaterfall = touchRouting && source.isTwitter,
         )
     }
 
@@ -4631,6 +4640,12 @@ class AppViewModel internal constructor(
         embeddedOwner = owner
         playbackQueue = PlaybackQueue(list, at, feedKey)
         playQueuedCard()
+    }
+
+    /** The video [feedKey]'s embedded feed goes on from. */
+    internal fun embeddedCard(feedKey: String, cards: List<MediaCard>): MediaCard? {
+        val list = cards.filterNot { it.reservationOnly() || it.isUserCard || it.isDynamicPostCard }
+        return list.getOrNull(embeddedIndex[feedKey] ?: 0) ?: list.lastOrNull()
     }
 
     /** Leaving the channel: the embedded feed's playback ends, unless a full player already took it over. */

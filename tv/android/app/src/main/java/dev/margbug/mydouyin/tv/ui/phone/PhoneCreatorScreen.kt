@@ -125,6 +125,7 @@ import dev.margbug.mydouyin.tv.ui.worksFooter
 import dev.margbug.mydouyin.tv.ui.designsystem.ArtworkBadge
 import dev.margbug.mydouyin.tv.ui.designsystem.ArtworkMood
 import dev.margbug.mydouyin.tv.ui.designsystem.AvatarBadgeView
+import dev.margbug.mydouyin.tv.ui.designsystem.LocalPhoneSwipeBack
 import dev.margbug.mydouyin.tv.ui.designsystem.MediaArtworkView
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinColors
 import dev.margbug.mydouyin.tv.ui.designsystem.MyDouyinRadius
@@ -257,6 +258,7 @@ internal fun PhoneCreatorScreen(
     blocked: Boolean,
 ) {
     val outerTokens = MyDouyinColors.current
+    val swipeBack = LocalPhoneSwipeBack.current
     val modeInfo = vm.modeInfo(ui.source)
     val accent = accentOf(ui.source, modeInfo, darkTheme = outerTokens.isDark)
     val onAccent = onAccentInkOf(ui.source, darkTheme = outerTokens.isDark)
@@ -314,7 +316,7 @@ internal fun PhoneCreatorScreen(
             retry = if (nameSearch) ({ searchAttempt += 1 }) else vm::reloadCreator,
         )
         val actions = CreatorActions(
-            back = { vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) },
+            back = { swipeBack?.leave?.invoke() ?: vm.onKey(KeyInput(RemoteKey.BACK, KeyPhase.DOWN)) },
             share = {
                 val handlePart = when {
                     p.info.handle.isEmpty() -> ""

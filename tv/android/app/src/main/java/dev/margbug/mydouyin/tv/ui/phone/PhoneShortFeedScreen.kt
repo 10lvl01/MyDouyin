@@ -254,9 +254,9 @@ internal fun EmbeddedPhoneShortFeed(vm: AppViewModel, mode: Mode, cards: List<Me
     val refreshing = vm.feeds[feedKey]?.load is Load.Loading
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (!playing) {
-            val coverOf = LocalCoverUrl.current
-            first?.let { Cover(coverOf(it), Modifier.matchParentSize(), alpha = 0.6f) }
-            PhoneText(
+            vm.embeddedCard(feedKey, cards)?.let { LeftVideoCover(vm, it) }
+            // Under a page being swiped away the feed is not loading, only waiting.
+            if (onTop) PhoneText(
                 if (first == null && !refreshing) "这个频道还没有视频" else "加载中…",
                 Modifier.align(Alignment.Center),
                 style = onVideo(PhoneTypography.label),
@@ -338,6 +338,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     val options = host.phase == ShortPhase.OPTIONS && session != null
     var douyinShareOpen by remember(session?.sessionId) { mutableStateOf(false) }
     val listening = vm.audio.queue?.kind == AudioLaneKind.FEED
+    val openPage = playerCreatorOpener(vm)
     var clean by rememberSaveable { mutableStateOf(false) }
     // The tap that does not pause hides the controls, and shows them again (#868).
     var hidden by rememberSaveable { mutableStateOf(false) }
@@ -445,7 +446,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         setClean(out)
                     },
-                    onCreator = if (turning == null && !picturesComing && canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null,
+                    onCreator = if (turning == null && !picturesComing && canOpenCreatorPage(session, card)) openPage else null,
                     // The swipe-back container moves the page with the finger instead.
                     onBack = if (swipeBack) null else host.back,
                 ),
@@ -509,7 +510,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         LaunchedEffect(pb.isPlaying) { if (pb.isPlaying) userPaused = false }
         // Douyin's sideways swipes (#987): the top quarter steps the top tabs, or opens the author where there are
         // none; the middle opens the author on a leftward swipe, as the avatar does; the bottom quarter seeks.
-        val openCreator = if (canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null
+        val openCreator = if (canOpenCreatorPage(session, card)) openPage else null
         val sideways = if (session?.source != Mode.DOUYIN) null else { zone: SidewaysZone, leftward: Boolean ->
             val swipeTab = host.swipeTab
             when {
@@ -517,6 +518,10 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 zone == SidewaysZone.TOP && swipeTab != null -> swipeTab(if (leftward) 1 else -1)
                 leftward -> openCreator?.invoke()
             }
+        }
+        val creatorPush = LocalCreatorPush.current
+        val pageFrom = if (sideways == null || openCreator == null || picturesComing) null else { zone: SidewaysZone ->
+            creatorPush.takeIf { zone != SidewaysZone.BOTTOM && (zone != SidewaysZone.TOP || host.swipeTab == null) && it?.page == null }
         }
         fun playPause() {
             val pausing = pb.player?.playWhenReady == true
@@ -580,6 +585,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 stepsFrom = { at -> at.y >= stepBandPx },
                 slide = slide,
                 onSideways = sideways,
+                pageFrom = pageFrom,
                 verticalPan = if (portrait || LocalInMultiWindow.current) null else { at, stage ->
                     val strip = feedStripAt(at.x / stage.width.coerceAtLeast(1))
                     when (overlay.landscapeSwipes.resolve(strip, sides = phoneFullWindow)) {
@@ -673,7 +679,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                     canFollow = session.actions.canFollow,
                     followed = session.actions.followed,
                     onFollow = { vm.interact(InteractAction.FOLLOW) },
-                    onOpen = if (canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null,
+                    onOpen = if (canOpenCreatorPage(session, card)) openPage else null,
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = topChrome).alpha(controlsOpacity),
                 )
             }
@@ -893,6 +899,7 @@ private fun StageGestures(
     stepsFrom: (Offset) -> Boolean,
     slide: ShortSlide,
     onSideways: ((SidewaysZone, Boolean) -> Unit)?,
+    pageFrom: ((SidewaysZone) -> CreatorPush?)?,
     verticalPan: ((Offset, IntSize) -> VerticalPan?)?,
     photos: PhotoSlides?,
     modifier: Modifier,
@@ -959,7 +966,7 @@ private fun StageGestures(
             previousEpisodeDurationMs = prevEpisode?.durationMs ?: 0L,
             onRewindPreviousEpisode = if (prevEpisode != null) vm::rewindToPreviousEpisode else null,
             stepsFrom = stepsFrom, slide = slide, onSideways = onSideways,
-            verticalPan = verticalPan, sidewaysPan = photos,
+            verticalPan = verticalPan, sidewaysPan = photos, pageFrom = pageFrom,
         )
     }
 }
@@ -1002,6 +1009,7 @@ private fun ShortBottomChrome(
     val drama = mode == ShortCellMode.DRAMA_BINGE || mode == ShortCellMode.DRAMA_RECOMMEND
     val author = session.author.ifBlank { card?.author.orEmpty() }
     val canOpenCreator = canOpenCreatorPage(session, card)
+    val openPage = playerCreatorOpener(vm)
     val verticalLive = mode == ShortCellMode.LIVE && (session.source == Mode.DOUYIN || session.source == Mode.TIKTOK)
     var chatOn by rememberSaveable(session.sessionId) { mutableStateOf(true) }
     val chat = remember(session.sessionId) { ShortLiveChat() }
@@ -1059,7 +1067,7 @@ private fun ShortBottomChrome(
                                 PhoneText(
                                     "@$author",
                                     Modifier.weight(1f, fill = false)
-                                        .then(if (canOpenCreator) Modifier.clickable(onClick = vm::openCurrentPlayerCreator) else Modifier),
+                                        .then(if (canOpenCreator) Modifier.clickable(onClick = openPage) else Modifier),
                                     style = onVideo(PhoneTypography.label.copy(fontSize = 16.sp)),
                                     maxLines = 1,
                                 )
@@ -1090,7 +1098,7 @@ private fun ShortBottomChrome(
                 session = session,
                 authorName = author,
                 avatarUrl = avatarFor(vm, session, card),
-                onAvatar = if (canOpenCreator) vm::openCurrentPlayerCreator else null,
+                onAvatar = if (canOpenCreator) openPage else null,
                 onFollow = { vm.interact(InteractAction.FOLLOW) },
                 onLike = { vm.interact(InteractAction.LIKE) },
                 onComments = { host.openDrawer(ShortDrawerTab.COMMENTS) },
@@ -1489,7 +1497,7 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
     val controller = remember(target, core) { vm.commentsController(core, scope, target) }
     // #983: sideways swipes over Douyin's comments, the left one to the author's page as the avatar opens it.
     val swipe = if (session.source == Mode.DOUYIN && vm.commentSwipeGestures) {
-        CommentSwipe(if (canOpenCreatorPage(session, card)) vm::openCurrentPlayerCreator else null)
+        CommentSwipe(if (canOpenCreatorPage(session, card)) playerCreatorOpener(vm) else null)
     } else null
     PhoneCommentsSheet(controller, core, vm::startVerification, swipe, danmakuTab(vm, session)) { host.closeSheet() }
 }

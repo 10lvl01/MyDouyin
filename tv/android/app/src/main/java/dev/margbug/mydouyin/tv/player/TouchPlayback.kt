@@ -790,7 +790,7 @@ internal fun sidewaysZone(y: Float, height: Float): SidewaysZone = when {
 }
 
 /** How far a sideways swipe above the bottom quarter must travel before it counts. */
-private val SidewaysSwipe = 56.dp
+internal val SidewaysSwipe = 56.dp
 
 /** A vertical drag a stage takes for itself instead of a step (#1081): [move] gets its dy in px from the press, [end] its lift. */
 internal interface VerticalPan {
@@ -868,12 +868,15 @@ internal fun TouchStageGestures(
     verticalPan: ((at: Offset, stage: IntSize) -> VerticalPan?)? = null,
     /** What a horizontal drag from anywhere moves instead of seeking or [onSideways]: a 图文 post's pictures (#1388). */
     sidewaysPan: SidewaysPan? = null,
+    /** The page a leftward drag from this zone pulls in, instead of [onSideways] on release (#1660). */
+    pageFrom: ((SidewaysZone) -> SidewaysPan?)? = null,
     content: @Composable () -> Unit = {},
 ) {
     val sessionId = pb.session?.sessionId
     val sideways by rememberUpdatedState(onSideways)
     val panFrom by rememberUpdatedState(verticalPan)
     val panSideways by rememberUpdatedState(sidewaysPan)
+    val pullsPage by rememberUpdatedState(pageFrom)
     val tap by rememberUpdatedState(onTap)
     val accepts by rememberUpdatedState(acceptsDown)
     val stepsAt by rememberUpdatedState(stepsFrom)
@@ -917,7 +920,8 @@ internal fun TouchStageGestures(
                 if (slide != null) slide.release(dir, step) else dir?.let(step)
                 return@awaitEachGesture
             }
-            panSideways?.let { pan ->
+            val zone = sidewaysZone(down.position.y, size.height.toFloat())
+            (panSideways ?: pullsPage?.takeIf { delta.x < 0 }?.invoke(zone))?.let { pan ->
                 var dx = delta.x
                 pan.begin()
                 pan.moveTo(dx)
@@ -934,7 +938,6 @@ internal fun TouchStageGestures(
                 return@awaitEachGesture
             }
             val swipe = sideways
-            val zone = sidewaysZone(down.position.y, size.height.toFloat())
             if (swipe != null && zone != SidewaysZone.BOTTOM) {
                 var dx = delta.x
                 val released = drag(first.id) {
