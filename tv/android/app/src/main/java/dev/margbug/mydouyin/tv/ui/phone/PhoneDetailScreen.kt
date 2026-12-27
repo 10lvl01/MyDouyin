@@ -182,6 +182,9 @@ internal fun seasonNumberOf(text: String): Int? {
 internal fun MediaCard.isSeasonAdaptation(): Boolean =
     extra.text("adaptationKind") == "season" || (badge.contains("季") && subtitle.contains("同系列"))
 
+/** A work of the same IP, as 红果 lists them: 同 IP 系列 holds it, and 相关推荐 the rest (#1626). */
+internal fun MediaCard.isSameIP(): Boolean = extra.text("adaptationKind") == "same_ip"
+
 internal fun relatedShelfBadge(card: MediaCard): String =
     card.badge.ifEmpty { card.score.takeIf { it.isNotEmpty() }?.let { "${it}分" }.orEmpty() }
 
@@ -798,22 +801,28 @@ internal fun PhoneDetailScreen(
                     )
                 }
 
-                val shelf = buildList {
+                val (sameIP, recommended) = relatedCards.partition { it.isSameIP() }
+                val family = buildList {
                     novel?.let { add(ShelfItem.Novel(it)) }
                     seasons.filter { it.id != activeSeason?.id }.forEach { add(ShelfItem.Season(it)) }
-                    relatedCards.forEach { add(ShelfItem.Related(it)) }
+                    sameIP.forEach { add(ShelfItem.Related(it)) }
                 }
-                if (shelf.isNotEmpty()) item("related") {
-                    RelatedShelf(
-                        title = if (source == Mode.HONGGUO || seasons.size > 1) "同 IP 系列" else "相关推荐",
-                        items = shelf,
-                        unit = unit,
-                        arcOf = { seasonArcHeadline(it, baseCard.title, yearArea.ifEmpty { studio }) },
-                        onNovel = { vm.openReader(it) },
-                        onSeason = { selectSeason(it, scrollToTop = true) },
-                        onRelated = { vm.openCard(it, relatedCards) },
-                        onRelatedLong = { card, i -> vm.openCardMenu(card, "related/${card.id}/$i", relatedCards, null) },
-                    )
+                listOf(
+                    Triple("family", "同 IP 系列", family),
+                    Triple("related", "相关推荐", recommended.map { ShelfItem.Related(it) }),
+                ).forEach { (key, title, shelf) ->
+                    if (shelf.isNotEmpty()) item(key) {
+                        RelatedShelf(
+                            title = title,
+                            items = shelf,
+                            unit = unit,
+                            arcOf = { seasonArcHeadline(it, baseCard.title, yearArea.ifEmpty { studio }) },
+                            onNovel = { vm.openReader(it) },
+                            onSeason = { selectSeason(it, scrollToTop = true) },
+                            onRelated = { vm.openCard(it, relatedCards) },
+                            onRelatedLong = { card, i -> vm.openCardMenu(card, "$key/${card.id}/$i", relatedCards, null) },
+                        )
+                    }
                 }
 
                 if (baseDet != null) item("comments_row") {

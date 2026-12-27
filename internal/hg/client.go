@@ -55,6 +55,8 @@ type Client struct {
 	// listings saw it, so playback can ask for a PUGC video under 1001.
 	contentTypes map[string]int
 	nextEpisode  map[string]string
+	// sameIP keeps what Seasons read of each series' 系列剧 row (#1626).
+	sameIP map[string][]string
 
 	// Waiting prefetches can consume the preceding request's batch or cancel.
 	playbackGate chan struct{}
@@ -742,10 +744,12 @@ func episodesElsewhere(ctx context.Context, sc *sdk.Client, seriesID string, lim
 }
 
 func (c *Client) Seasons(ctx context.Context, seriesID string) ([]Season, error) {
+	ctx, rc := withRawCapture(ctx, planPath)
 	album, err := c.sdkClient().Seasons(ctx, seriesID)
 	if err != nil {
 		return nil, err
 	}
+	c.noteSameIP(seriesID, sameIPIDs(rc.bytes()))
 	if album == nil {
 		return nil, nil
 	}

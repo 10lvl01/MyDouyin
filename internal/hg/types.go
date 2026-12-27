@@ -364,6 +364,9 @@ type Service interface {
 	GetSeriesBatch(ctx context.Context, seriesIDs []string) ([]Series, error)
 	ListEpisodes(ctx context.Context, seriesID string) ([]Episode, error)
 	Seasons(ctx context.Context, seriesID string) ([]Season, error)
+	// SameIP is 红果's own list of the series made from the same novel as
+	// seriesID, by id; empty when it lists none.
+	SameIP(ctx context.Context, seriesID string) ([]string, error)
 	SeriesRecommend(ctx context.Context, seriesID string) ([]Series, error)
 	Person(ctx context.Context, userID string) (Person, error)
 	PersonWorks(ctx context.Context, userID, cursor string) (Page[Series], error)

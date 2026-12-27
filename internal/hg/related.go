@@ -366,6 +366,7 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 	comicQuery := comicGenreKeyword(s, novel)
 
 	var (
+		sameIP          []string
 		seasons         = slices.Clone(opts.PreloadedSeasons)
 		recommends      = slices.Clone(opts.PreloadedRecommends)
 		searchHits      []Series
@@ -373,17 +374,19 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 		wg              sync.WaitGroup
 	)
 
-	if len(seasons) == 0 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if len(seasons) == 0 {
 			if got, err := safeOptional(func() ([]Season, error) {
 				return svc.Seasons(rctx, s.ID)
 			}); err == nil {
 				seasons = got
 			}
-		}()
-	}
+		}
+		// The same answer carries both, so this asks nothing more.
+		sameIP, _ = safeOptional(func() ([]string, error) { return svc.SameIP(rctx, s.ID) })
+	}()
 	if len(recommends) == 0 {
 		wg.Add(1)
 		go func() {
@@ -460,10 +463,18 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 		}}, adaptations...)
 	}
 
-	// 2. Same-novel / same-title sibling adaptations from SearchAll.
+	// 2. 红果's own same-IP works, then same-novel / same-title siblings from
+	// SearchAll.
 	var candidates []Series
+	for _, id := range sameIP {
+		if !seenAdapt[id] {
+			seenAdapt[id] = true
+			candidates = append(candidates, Series{ID: id})
+		}
+	}
+	official := len(candidates)
 	for _, item := range searchHits {
-		if item.ID == "" || seenAdapt[item.ID] || len(candidates) >= MaxVersionCandidates {
+		if item.ID == "" || seenAdapt[item.ID] || len(candidates) >= official+MaxVersionCandidates {
 			continue
 		}
 		sameByBookID := novelBookID != "" && item.RelatedNovel != nil && strings.TrimSpace(item.RelatedNovel.BookID) == novelBookID
@@ -558,8 +569,11 @@ func ResolveRelated(ctx context.Context, svc Service, s Series, opts RelatedOpti
 		}
 	}
 
-	for _, cand := range candidates {
-		sameNovel := novelBookID != "" && cand.RelatedNovel != nil && strings.TrimSpace(cand.RelatedNovel.BookID) == novelBookID
+	for i, cand := range candidates {
+		if cand.Title == "" {
+			continue // taken down: 红果 still lists it, without a detail
+		}
+		sameNovel := i < official || novelBookID != "" && cand.RelatedNovel != nil && strings.TrimSpace(cand.RelatedNovel.BookID) == novelBookID
 		if !sameNovel && novelTitleKey != "" && SameWorkMatch(cand.Title, []string{novelTitleKey}) {
 			sameNovel = true
 		}

@@ -170,6 +170,8 @@ func (s *stubHGService) ListEpisodes(ctx context.Context, seriesID string) ([]hg
 	return nil, nil
 }
 
+func (s *stubHGService) SameIP(context.Context, string) ([]string, error) { return nil, nil }
+
 func (s *stubHGService) Seasons(ctx context.Context, seriesID string) ([]hg.Season, error) {
 	s.mu.Lock()
 	fn := s.seasonsFn

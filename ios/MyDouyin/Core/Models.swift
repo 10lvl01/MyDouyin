@@ -114,6 +114,9 @@ struct MediaCard: Hashable, Sendable {
     /// What a followed 红果 drama has new since the user last opened it: "有新季", "更新至45集" (#1578).
     var updateText: String { extra["update"]?.stringValue ?? "" }
 
+    /// A work of the same IP, as 红果 lists them (#1626).
+    var isSameIP: Bool { extra["adaptationKind"]?.stringValue == "same_ip" }
+
     var progressFraction: CGFloat {
         guard durationSec > 0, progressSec > 0 else { return 0 }
         return min(max(CGFloat(progressSec) / CGFloat(durationSec), 0), 1)

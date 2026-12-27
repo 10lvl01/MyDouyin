@@ -286,9 +286,10 @@ final class MediaDetailViewController: UIViewController {
     private let castScrollView = UIScrollView()
     private let castStack = UIStackView()
 
-    // Related Works Shelf
+    // 同 IP 系列 (the other seasons and same-IP works) and 相关推荐 (#1626)
+    private let familySection = UIStackView()
+    private let familyStack = UIStackView()
     private let relatedSection = UIStackView()
-    private let relatedScrollView = UIScrollView()
     private let relatedStack = UIStackView()
 
     // Subtle Bottom Comments Row
@@ -1073,7 +1074,8 @@ final class MediaDetailViewController: UIViewController {
         let routesBlock = buildRoutesSection()
         let episodesBlock = buildEpisodesSection()
         let castBlock = buildCastSection()
-        let relatedBlock = buildRelatedSection()
+        let familyBlock = buildRelatedSection(familySection, stack: familyStack, title: "同 IP 系列")
+        let relatedBlock = buildRelatedSection(relatedSection, stack: relatedStack, title: "相关推荐")
         let bottomCommentsRow = buildBottomCommentsRow()
 
         detailStatusView.onRetry = { [weak self] in self?.loadDetail() }
@@ -1093,6 +1095,8 @@ final class MediaDetailViewController: UIViewController {
         contentStack.setCustomSpacing(28, after: episodesBlock)
         contentStack.addArrangedSubview(castBlock)
         contentStack.setCustomSpacing(28, after: castBlock)
+        contentStack.addArrangedSubview(familyBlock)
+        contentStack.setCustomSpacing(28, after: familyBlock)
         contentStack.addArrangedSubview(relatedBlock)
         contentStack.setCustomSpacing(22, after: relatedBlock)
         contentStack.addArrangedSubview(bottomCommentsRow)
@@ -1365,34 +1369,35 @@ final class MediaDetailViewController: UIViewController {
         return castSection
     }
 
-    private func buildRelatedSection() -> UIView {
-        relatedSection.axis = .vertical
-        relatedSection.alignment = .fill
-        relatedSection.spacing = 14
+    private func buildRelatedSection(_ section: UIStackView, stack: UIStackView, title: String) -> UIView {
+        let scrollView = UIScrollView()
+        section.axis = .vertical
+        section.alignment = .fill
+        section.spacing = 14
 
-        relatedSection.addArrangedSubview(makeSectionTitleLabel("相关作品"))
+        section.addArrangedSubview(makeSectionTitleLabel(title))
 
-        relatedScrollView.showsHorizontalScrollIndicator = false
-        relatedScrollView.clipsToBounds = false
-        relatedScrollView.translatesAutoresizingMaskIntoConstraints = false
-        relatedScrollView.heightAnchor.constraint(equalToConstant: 198).isActive = true
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.clipsToBounds = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.heightAnchor.constraint(equalToConstant: 198).isActive = true
 
-        relatedStack.axis = .horizontal
-        relatedStack.alignment = .top
-        relatedStack.spacing = 12
-        relatedStack.translatesAutoresizingMaskIntoConstraints = false
-        relatedScrollView.addSubview(relatedStack)
+        stack.axis = .horizontal
+        stack.alignment = .top
+        stack.spacing = 12
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(stack)
 
         NSLayoutConstraint.activate([
-            relatedStack.topAnchor.constraint(equalTo: relatedScrollView.contentLayoutGuide.topAnchor),
-            relatedStack.bottomAnchor.constraint(equalTo: relatedScrollView.contentLayoutGuide.bottomAnchor),
-            relatedStack.leadingAnchor.constraint(equalTo: relatedScrollView.contentLayoutGuide.leadingAnchor),
-            relatedStack.trailingAnchor.constraint(equalTo: relatedScrollView.contentLayoutGuide.trailingAnchor),
-            relatedStack.heightAnchor.constraint(equalTo: relatedScrollView.frameLayoutGuide.heightAnchor),
+            stack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            stack.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
         ])
 
-        relatedSection.addArrangedSubview(relatedScrollView)
-        return relatedSection
+        section.addArrangedSubview(scrollView)
+        return section
     }
 
     private func buildBottomCommentsRow() -> UIView {
@@ -2265,7 +2270,7 @@ final class MediaDetailViewController: UIViewController {
     }
 
     private func rebuildRelatedShelf() {
-        relatedStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        (familyStack.arrangedSubviews + relatedStack.arrangedSubviews).forEach { $0.removeFromSuperview() }
         relatedShelfItems.removeAll()
 
         if let novel = detail.originalNovelCard {
@@ -2274,12 +2279,12 @@ final class MediaDetailViewController: UIViewController {
         for (idx, season) in detail.seasons.enumerated() where idx != selectedSeasonIndex {
             relatedShelfItems.append(.season(index: idx, season: season))
         }
-        for relatedCard in detail.related {
-            relatedShelfItems.append(.relatedCard(relatedCard))
-        }
+        relatedShelfItems += detail.related.filter(\.isSameIP).map(RelatedShelfItem.relatedCard)
+        let familyCount = relatedShelfItems.count
+        relatedShelfItems += detail.related.filter { !$0.isSameIP }.map(RelatedShelfItem.relatedCard)
 
-        relatedSection.isHidden = relatedShelfItems.isEmpty
-        guard !relatedShelfItems.isEmpty else { return }
+        familySection.isHidden = familyCount == 0
+        relatedSection.isHidden = relatedShelfItems.count == familyCount
 
         for (idx, item) in relatedShelfItems.enumerated() {
             let tile = RelatedPosterCardView()
@@ -2305,12 +2310,12 @@ final class MediaDetailViewController: UIViewController {
                     mood: season.mood,
                     monogram: "",
                     title: seasonArcHeadline(for: season),
-                    subtitle: "全 \(season.episodeCount) \(episodeUnit) · \(season.score)分",
+                    subtitle: season.isUpcoming ? season.statusText : "全 \(season.episodeCount) \(episodeUnit)",
                     badgeText: seasonTag,
                     badgeFill: UIColor(white: 0.0, alpha: 0.62),
                     badgeInk: .white,
                     bookStyle: false,
-                    coverURL: nil
+                    coverURL: season.coverURL
                 )
             case .relatedCard(let relatedCard):
                 let scoreBadge = relatedCard.score.isEmpty ? nil : "\(relatedCard.score)分"
@@ -2318,8 +2323,8 @@ final class MediaDetailViewController: UIViewController {
                     mood: relatedCard.artworkMood,
                     monogram: (relatedCard.source.isReaderMode || relatedCard.source.isComicMode) ? relatedCard.artworkMonogram : "",
                     title: relatedCard.title,
-                    subtitle: relatedCard.author,
-                    badgeText: scoreBadge,
+                    subtitle: relatedCard.author.isEmpty ? relatedCard.subtitle : relatedCard.author,
+                    badgeText: relatedCard.isSameIP ? relatedCard.badge : scoreBadge,
                     badgeFill: UIColor(white: 0.0, alpha: 0.60),
                     badgeInk: UIColor(hex: 0xFFD26A),
                     bookStyle: relatedCard.source.isReaderMode || relatedCard.source.isComicMode,
@@ -2327,7 +2332,7 @@ final class MediaDetailViewController: UIViewController {
                 )
             }
 
-            relatedStack.addArrangedSubview(tile)
+            (idx < familyCount ? familyStack : relatedStack).addArrangedSubview(tile)
         }
     }
 
@@ -2988,7 +2993,7 @@ private final class CastMemberCardView: UIControl {
     }
 }
 
-/// Sleek `98×138` continuous-squircle poster card used inside the `相关作品` horizontal shelf.
+/// Sleek `98×138` continuous-squircle poster card used inside the 同 IP 系列 and 相关推荐 shelves.
 @MainActor
 private final class RelatedPosterCardView: UIControl {
     private let artworkView = MediaArtworkView()
