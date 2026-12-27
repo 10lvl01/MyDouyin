@@ -406,10 +406,7 @@ final class ShortVideoCardCell: UICollectionViewCell {
         artworkView.configure(
             mood: card.artworkMood,
             monogram: card.artworkMonogram,
-            // Douyin's badge is often the duration again; the corner already shows it.
-            topLeftText: card.badge.isEmpty
-                || card.badge.drop(while: { $0 == "0" }) == card.formattedDuration.drop(while: { $0 == "0" })
-                ? nil : card.badge,
+            topLeftText: card.coverBadge.isEmpty ? nil : card.coverBadge,
             bottomRightText: card.formattedDuration.isEmpty ? nil : card.formattedDuration,
             progress: card.progressFraction,
             progressAccent: accent,

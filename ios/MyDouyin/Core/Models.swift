@@ -130,6 +130,11 @@ struct MediaCard: Hashable, Sendable {
         return String(format: "%02d:%02d", m, s)
     }
 
+    /// `badge`, unless it is the video's length, which the cover's bottom right corner shows (#1664).
+    var coverBadge: String {
+        durationSec > 0 && badge.range(of: #"^\d+(:\d{2}){1,2}$"#, options: .regularExpression) != nil ? "" : badge
+    }
+
     /// Where a tap on the card goes. Anything playable plays at once; the detail page is reached
     /// from its long-press menu, and episodes and seasons are picked inside the player.
     var destination: CardDestination {

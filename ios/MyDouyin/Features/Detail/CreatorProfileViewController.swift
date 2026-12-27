@@ -2002,7 +2002,7 @@ private final class CreatorWorkCell: UICollectionViewCell {
         artworkView.configure(
             mood: card.artworkMood,
             monogram: card.artworkMonogram,
-            topLeftText: card.isLive ? "LIVE" : (card.badge.isEmpty ? nil : card.badge),
+            topLeftText: card.isLive ? "LIVE" : (card.coverBadge.isEmpty ? nil : card.coverBadge),
             topLeftAccent: card.isLive ? Theme.positive : nil,
             bottomRightText: card.durationSec > 0 ? card.formattedDuration : nil,
             progress: card.progressFraction,
