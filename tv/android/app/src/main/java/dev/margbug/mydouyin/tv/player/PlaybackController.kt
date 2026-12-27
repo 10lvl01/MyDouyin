@@ -1834,7 +1834,7 @@ internal fun buildMediaSource(core: CoreClient, s: PlaySession): MediaSource {
     val video = when (s.streamKind) {
         StreamType.HLS -> HlsMediaSource.Factory(http).setAllowChunklessPreparation(true).createMediaSource(item)
         StreamType.DASH -> DashMediaSource.Factory(http).createMediaSource(item)
-        StreamType.PROGRESSIVE -> ProgressiveMediaSource.Factory(http).createMediaSource(item)
+        StreamType.PROGRESSIVE -> SubtitlesWaitOutLoadErrors(ProgressiveMediaSource.Factory(http).createMediaSource(item))
     }
     if (s.audioUrl.isEmpty()) return video
     val audio = ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(s.audioUrl))

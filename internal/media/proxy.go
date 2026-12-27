@@ -935,8 +935,9 @@ func vodWindowEnd(pos, end int64) int64 {
 
 // relayRootRange writes bytes pos..end of the root to w, from body when one is
 // already open there (nil: none yet). When the upstream breaks off short of
-// end, it asks again from where it stopped, up to proxyResumeMax times, so the
-// player gets every byte its Content-Length promised (#1198).
+// end, or answers 502/503/504 for the next window (#1640), it asks again from
+// where it stopped, up to proxyResumeMax times, so the player gets every byte
+// its Content-Length promised (#1198).
 func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Reader, pos, partEnd, end, total int64) (written int64) {
 	out := &trackedWriter{w: w}
 	var open io.Closer
@@ -950,7 +951,10 @@ func (r *proxyRoute) relayRootRange(ctx context.Context, w io.Writer, body io.Re
 		if body == nil {
 			partEnd = vodWindowEnd(pos, end)
 			resp, err := r.fetchRoot(ctx, http.MethodGet, http.Header{"Range": {fmt.Sprintf("bytes=%d-%d", pos, partEnd)}})
-			if err == nil {
+			if err == nil && isRetryableUpstreamStatus(resp.StatusCode) {
+				VideoDiagf("proxy resume got HTTP %d for bytes=%d-%d", resp.StatusCode, pos, partEnd)
+				_ = resp.Body.Close()
+			} else if err == nil {
 				start, last, ok := rootSpan(resp)
 				if resp.StatusCode == http.StatusPartialContent {
 					size, _ := parseContentRangeTotal(resp.Header.Get("Content-Range"))
@@ -3752,6 +3756,15 @@ func (p *streamProxy) serveVODCached(
 			return true
 		}
 		*tailFirst = time.Since(t0)
+		if headersSent && isRetryableUpstreamStatus(resp.StatusCode) {
+			_ = resp.Body.Close()
+			stop()
+			cancel()
+			if !brokeOff() {
+				return true
+			}
+			continue
+		}
 		if route.rangeProbed || resume || resp.StatusCode == http.StatusPartialContent {
 			start, end, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
 			VideoDiagf("proxy relay HTTP %d requested=%d-%d returned=%d-%d total=%d", resp.StatusCode, pos, holeEnd, start, end, total)
