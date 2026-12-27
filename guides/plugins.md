@@ -71,6 +71,17 @@ const media_transform = {
 
 ---
 
+## 繁体转简体
+
+插件宿主提供 `host.toSimplifiedChinese(text)`，供漫画等插件把标题、作者和章节名转换成简体中文。它是同步的纯 Go API，不联网，无法识别的字符会原样保留。
+
+```ts
+const title = host.toSimplifiedChinese("繁體漫畫：第一章")
+// 繁体漫画：第一章
+```
+
+---
+
 ## 加密封面
 
 在列表卡片或 `detail().card` 上提供 `poster_transform`（也接受 `posterTransform`）。
