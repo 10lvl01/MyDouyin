@@ -1,5 +1,6 @@
 package dev.margbug.mydouyin.tv.ui.phone
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -237,6 +238,9 @@ internal class CommentsController(
     /** By [CommentRow.key]. */
     var translations by mutableStateOf<Map<String, CommentTranslation>>(emptyMap())
         private set
+
+    /** Where the list is scrolled to: a sheet opened again on this controller resumes there (#1684). */
+    val listState = LazyListState()
 
     private val jobs = mutableMapOf<CommentScope, Job>()
 

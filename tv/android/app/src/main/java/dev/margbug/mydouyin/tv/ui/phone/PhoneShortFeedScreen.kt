@@ -411,6 +411,11 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     val inPip = pip?.inPip == true
     val gestures = host.interactive && !douyinShare && session != null && !listening && !inPip && !locked
     val slideScope = rememberCoroutineScope()
+    // Kept while the video stays, so its comments open again as they were left (#1684).
+    val commentTarget = session?.let { commentTargetFor(it) }
+    val comments = remember(vm.client, commentTarget?.mode, commentTarget?.itemId, commentTarget?.episodeId) {
+        vm.client?.let { core -> commentTarget?.let { vm.commentsController(core, slideScope, it) } }
+    }
     // A drama opened on its own slides through its episodes as a feed through its cards (#1069).
     val slide = remember(vm) {
         ShortSlide(slideScope, { shortSlidePage(vm) }) { dir ->
@@ -801,7 +806,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 )
             }
         } else if (drawer) {
-            FeedSheet(host.embedded) { ShortDrawerSheet(vm, session!!, card, host) }
+            FeedSheet(host.embedded) { ShortDrawerSheet(vm, session!!, card, host, comments) }
         }
     }
 }
@@ -1472,7 +1477,7 @@ private fun avatarFor(vm: AppViewModel, session: PlaySession?, card: MediaCard?)
 
 /** Comments, or for a multi-episode drama on the episodes tab, the episode grid. */
 @Composable
-private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: MediaCard?, host: ShortFeedHost) {
+private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: MediaCard?, host: ShortFeedHost, comments: CommentsController?) {
     if (host.drawerTab == ShortDrawerTab.EPISODES && session.episodes.size > 1) {
         PhoneDramaEpisodeSheet(
             title = session.title,
@@ -1487,14 +1492,6 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
         )
         return
     }
-    val core = vm.client
-    if (core == null) {
-        LaunchedEffect(Unit) {
-            vm.showToast("评论暂不可用")
-            host.closeSheet()
-        }
-        return
-    }
     val mix = session.douyinMix
     if (host.drawerTab == ShortDrawerTab.MIX && mix != null) {
         PhoneMixSheet(
@@ -1507,14 +1504,20 @@ private fun ShortDrawerSheet(vm: AppViewModel, session: PlaySession, card: Media
         )
         return
     }
-    val scope = rememberCoroutineScope()
-    val target = remember(session.sessionId, session.currentEpisodeIndex) { commentTargetFor(session) }
-    val controller = remember(target, core) { vm.commentsController(core, scope, target) }
+    if (comments == null) {
+        LaunchedEffect(Unit) {
+            vm.showToast("评论暂不可用")
+            host.closeSheet()
+        }
+        return
+    }
+    // A reply not begun is not taken up again: it would bring up the keyboard with the sheet.
+    DisposableEffect(comments) { onDispose { if (comments.draft.text.isBlank()) comments.setReply(null) } }
     // #983: sideways swipes over Douyin's comments, the left one to the author's page as the avatar opens it.
     val swipe = if (session.source == Mode.DOUYIN && vm.commentSwipeGestures) {
         CommentSwipe(if (canOpenCreatorPage(session, card)) playerCreatorOpener(vm) else null)
     } else null
-    PhoneCommentsSheet(controller, core, vm::startVerification, swipe, danmakuTab(vm, session)) { host.closeSheet() }
+    PhoneCommentsSheet(comments, vm.client, vm::startVerification, swipe, danmakuTab(vm, session)) { host.closeSheet() }
 }
 
 /** The 弹幕 tab beside the comments of a video with VOD danmaku (#1019): the lines fetched for it, blocked words left out. */

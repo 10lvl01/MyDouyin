@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -357,7 +356,7 @@ private fun CommentsPanel(
     val shownDanmaku = danmaku?.takeIf { danmakuSelected }
     val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    val listState = controller.listState
     var emotePanel by remember { mutableStateOf(false) }
     var gallery by remember { mutableStateOf<GalleryRequest?>(null) }
     var menu by remember { mutableStateOf<MenuRequest?>(null) }

@@ -168,11 +168,26 @@ final class CommentsSheetController: UIViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Whether this is the sheet for `card` at `episode`, in `mix`.
+    func isFor(_ card: MediaCard, episode: EpisodeItem?, mix: DouyinMix?) -> Bool {
+        self.card.source == card.source && self.card.id == card.id && self.episode?.id == episode?.id && self.mix == mix
+    }
+
     // MARK: - Lifecycle
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        overrideUserInterfaceStyle = store.settings.appearance.resolvedInterfaceStyle
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // A reply not begun is not taken up again when the sheet is.
+        if isBeingDismissed, draftText.isEmpty { setReplyTarget(nil) }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = store.settings.appearance.resolvedInterfaceStyle
         view.backgroundColor = Theme.canvas
 
         setupHeader()
@@ -1125,7 +1140,7 @@ final class CommentsSheetController: UIViewController {
         }
     }
 
-    private func setShowsMix(_ shows: Bool) {
+    func setShowsMix(_ shows: Bool) {
         guard shows != showsMix, let mixController else { return }
         showsMix = shows
         if shows, mixController.parent == nil {

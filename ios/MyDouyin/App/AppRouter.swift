@@ -30,6 +30,8 @@ protocol AppRouting: AnyObject {
     func openComments(for card: MediaCard, episode: EpisodeItem?, defaultToEpisode: Bool, from presenter: UIViewController)
     /// The comments of a video in `mix`, with the 合集 tab, open at it where `atMix`; `onPick` gets its episodes and the one tapped.
     func openComments(for card: MediaCard, mix: DouyinMix, atMix: Bool, onPick: @escaping ([MediaCard], Int) -> Void, from presenter: UIViewController)
+    /// Shows a sheet its presenter keeps, so that it opens again as it was left (#1684).
+    func presentComments(_ sheet: CommentsSheetController, from presenter: UIViewController)
     func openCompanion(from presenter: UIViewController)
     func openDouyinDMs(from presenter: UIViewController)
     /// The accounts & proxy page; with a mode, its login methods open right away.
@@ -286,7 +288,7 @@ final class AppRouter: AppRouting {
         presentComments(CommentsSheetController(card: card, store: store, mix: mix, opensMix: atMix, onPickEpisode: onPick), from: presenter)
     }
 
-    private func presentComments(_ vc: CommentsSheetController, from presenter: UIViewController) {
+    func presentComments(_ vc: CommentsSheetController, from presenter: UIViewController) {
         if let sheet = vc.sheetPresentationController {
             sheet.applyCompatCustomDetent(identifier: "commentsSheet", fraction: 0.70)
             sheet.prefersGrabberVisible = false

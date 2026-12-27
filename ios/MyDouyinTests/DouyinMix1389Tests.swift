@@ -207,20 +207,24 @@ final class DouyinMix1389Tests: XCTestCase {
     }
 
     /// The feed a, ep60, b with ep60 on screen and playing, and its comment panel open.
-    private func openComments(_ harness: DouyinHarness) async throws -> (feed: ShortFeedViewController, sheet: CommentsSheetController) {
-        MockURLProtocol.route("/api/v1/modes/douyin/comments", 200, Data(#"{"items":[],"total":0}"#.utf8))
+    private func openComments(_ harness: DouyinHarness, items: String = "") async throws -> (feed: ShortFeedViewController, sheet: CommentsSheetController) {
+        MockURLProtocol.route("/api/v1/modes/douyin/comments", 200, Data(#"{"items":[\#(items)],"total":0}"#.utf8))
         let feed = ShortFeedViewController(
             items: ["a", "ep60", "b"].map { harness.card($0) }, startIndex: 1, store: harness.store, router: harness.router
         )
         window = harness.show(feed)
         await waitFor("the video to play", in: window) { self.player(in: feed)?.currentItem != nil }
+        try tapComments(in: feed)
+        let sheet = try XCTUnwrap(feed.presentedViewController as? CommentsSheetController)
+        sheet.view.layoutIfNeeded()
+        return (feed, sheet)
+    }
+
+    private func tapComments(in feed: ShortFeedViewController) throws {
         let comment = try XCTUnwrap(onScreen(feed.view.shown(UIButton.self), of: feed).first { button in
             button.allTargets.contains { button.actions(forTarget: $0, forControlEvent: .touchUpInside)?.contains("didTapComment") == true }
         })
         comment.sendActions(for: .touchUpInside)
-        let sheet = try XCTUnwrap(feed.presentedViewController as? CommentsSheetController)
-        sheet.view.layoutIfNeeded()
-        return (feed, sheet)
     }
 
     /// Those of `views` on the page shown, not a neighbour warmed beside it.
@@ -230,6 +234,34 @@ final class DouyinMix1389Tests: XCTestCase {
 
     private func player(in feed: ShortFeedViewController) -> AVPlayer? {
         onScreen(feed.view.shown(UIView.self), of: feed).compactMap { ($0.layer as? AVPlayerLayer)?.player }.first
+    }
+
+    /// Closed and opened again on the same video, the comments are where they were left (#1684).
+    func testReopenedCommentsKeepTheirPlaceUntilTheVideoChanges() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/play", 200, try await session(routes: "[]"))
+        let items = (1...40).map { #"{"id":"c\#($0)","author":"网友","text":"评论\#($0)"}"# }.joined(separator: ",")
+        let (feed, sheet) = try await openComments(harness, items: items)
+        let list = try XCTUnwrap(sheet.view.shown(UITableView.self).first)
+        await waitFor("the comments", in: window) { list.numberOfRows(inSection: 0) == 40 }
+        list.scrollToRow(at: IndexPath(row: 20, section: 0), at: .top, animated: false)
+        list.layoutIfNeeded()
+        let left = list.contentOffset.y
+        XCTAssertGreaterThan(left, 500)
+
+        feed.dismiss(animated: false)
+        await waitFor("the sheet to close", in: window) { sheet.presentingViewController == nil }
+        try tapComments(in: feed)
+        XCTAssertTrue(feed.presentedViewController === sheet)
+        sheet.view.layoutIfNeeded()
+        XCTAssertEqual(list.contentOffset.y, left, accuracy: 1)
+
+        feed.dismiss(animated: false)
+        await waitFor("the sheet to close", in: window) { sheet.presentingViewController == nil }
+        feed.scrollToPage(2, animated: false)
+        window?.layoutIfNeeded()
+        try tapComments(in: feed)
+        XCTAssertFalse(feed.presentedViewController === sheet)
     }
 
     func testVideoOutsideAMixHasNoMixTab() async throws {

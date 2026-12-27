@@ -231,6 +231,8 @@ final class ShortFeedViewController: UIViewController {
     private var isAwaitingBingeDetail = false
     private var bingeDetailTask: Task<Void, Never>?
     private var requestedMoreAtCount = -1
+    /// The comments last opened, kept while their video stays so that they open again as they were left (#1684).
+    private var comments: CommentsSheetController?
     /// 听抖音: the cover instead of the picture, the sound on through the lock screen, the next video
     /// after each. For the feed's life, as on the desktop.
     private var isListening = false
@@ -1564,10 +1566,24 @@ final class ShortFeedViewController: UIViewController {
     private func openMix(of card: MediaCard, atMix: Bool) -> Bool {
         guard let session = pool.activeEngine?.state.session, session.card.id == card.id,
               let mix = DouyinMix(session: session) else { return false }
-        router.openComments(for: card, mix: mix, atMix: atMix, onPick: { [weak self] episodes, index in
-            self?.playEpisode(at: index, of: episodes, in: mix)
-        }, from: self)
+        openComments(of: card, mix: mix, atMix: atMix)
         return true
+    }
+
+    private func openComments(of card: MediaCard, episode: EpisodeItem? = nil, defaultToEpisode: Bool = false, mix: DouyinMix? = nil, atMix: Bool = false) {
+        if comments?.isFor(card, episode: episode, mix: mix) != true {
+            comments = CommentsSheetController(
+                card: card, store: store, episode: episode, defaultToEpisode: defaultToEpisode, mix: mix, opensMix: atMix
+            ) { [weak self] episodes, index in
+                guard let mix else { return }
+                self?.playEpisode(at: index, of: episodes, in: mix)
+            }
+        } else if let comments, comments.isViewLoaded {
+            comments.setShowsMix(atMix)
+        }
+        // Still sliding out, it cannot be presented again yet.
+        guard let comments, comments.presentingViewController == nil else { return }
+        router.presentComments(comments, from: self)
     }
 
     /// Moves within the 合集 playing here; from any other feed it opens over it, so 返回 finds that feed where it was.
@@ -1670,6 +1686,7 @@ final class ShortFeedViewController: UIViewController {
     private func activatePage(_ index: Int) {
         guard index != currentIndex || playingIndex != index else { return }
         endSpeedBoost()
+        comments = nil
         currentIndex = index
         pausedByIndex[index] = false
         updateTopHUDForCurrentPage()
@@ -2544,7 +2561,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
             guard let self else { return }
             switch page {
             case .dramaBingeEpisode(_, _, let episode, _, _):
-                self.router.openComments(for: card, episode: episode, defaultToEpisode: true, from: self)
+                self.openComments(of: card, episode: episode, defaultToEpisode: true)
             case .dramaRecommend:
                 let activeEp: EpisodeItem?
                 if let session = self.pool.activeEngine?.state.session, session.card.id == card.id,
@@ -2555,9 +2572,10 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 } else {
                     activeEp = nil
                 }
-                self.router.openComments(for: card, episode: activeEp, defaultToEpisode: false, from: self)
+                self.openComments(of: card, episode: activeEp)
             case .shortVideo:
-                if !self.openMix(of: card, atMix: false) { self.router.openComments(for: card, from: self) }
+                let session = self.pool.activeEngine?.state.session
+                self.openComments(of: card, mix: session?.card.id == card.id ? session.flatMap(DouyinMix.init(session:)) : nil)
             }
         }
         cell.onOpenMix = { [weak self] in
