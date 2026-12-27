@@ -208,7 +208,7 @@ final class DouyinMix1389Tests: XCTestCase {
 
     /// The feed a, ep60, b with ep60 on screen and playing, and its comment panel open.
     private func openComments(_ harness: DouyinHarness, items: String = "") async throws -> (feed: ShortFeedViewController, sheet: CommentsSheetController) {
-        MockURLProtocol.route("/api/v1/modes/douyin/comments", 200, Data(#"{"items":[\#(items)],"total":0}"#.utf8))
+        MockURLProtocol.route("/api/v1/modes/douyin/comments", 200, Data(#"{"items":[\#(items)],"total":0,"searchWord":"小米SU7"}"#.utf8))
         let feed = ShortFeedViewController(
             items: ["a", "ep60", "b"].map { harness.card($0) }, startIndex: 1, store: harness.store, router: harness.router
         )
@@ -246,6 +246,7 @@ final class DouyinMix1389Tests: XCTestCase {
         let (feed, sheet) = try await openComments(harness, items: items)
         let list = try XCTUnwrap(sheet.view.shown(UITableView.self).first)
         await waitFor("the comments", in: window) { list.numberOfRows(inSection: 0) == 40 }
+        XCTAssertTrue(sheet.view.shows("大家都在搜：小米SU7"), "the word comes with the first page (#1683)")
         list.scrollToRow(at: IndexPath(row: 20, section: 0), at: .top, animated: false)
         list.layoutIfNeeded()
         let left = list.contentOffset.y

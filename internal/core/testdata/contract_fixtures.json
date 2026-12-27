@@ -353,7 +353,8 @@
     ],
     "nextCursor": "p2",
     "hasMore": true,
-    "total": 26000
+    "total": 26000,
+    "searchWord": "行者书单"
   },
   "commentPostRequest": {
     "id": "BV1xx411c7mD",

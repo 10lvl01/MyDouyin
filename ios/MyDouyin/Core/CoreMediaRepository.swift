@@ -870,7 +870,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         PagedCommentResult(
             items: page.items.map { commentItem($0, source: source) },
             nextCursor: page.nextCursor, hasMore: page.hasMore, canPost: page.canPost,
-            totalCount: Int(clamping: page.total)
+            totalCount: Int(clamping: page.total), searchWord: page.searchWord
         )
     }
 

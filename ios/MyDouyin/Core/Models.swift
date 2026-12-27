@@ -651,6 +651,7 @@ struct PagedCommentResult: Hashable, Sendable {
     let hasMore: Bool
     var canPost: Bool = false
     var totalCount: Int = 0
+    var searchWord: String = ""
 }
 
 struct LiveChannelItem: Hashable, Sendable {

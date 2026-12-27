@@ -279,6 +279,9 @@ type CommentPage struct {
 	// CanPost is whether POST /modes/{mode}/comments takes a comment here.
 	CanPost bool  `json:"canPost,omitempty"`
 	Total   int64 `json:"total,omitempty"`
+	// SearchWord is what Douyin suggests searching atop a video's comments
+	// (大家都在搜), on the first page; "" when it suggests nothing.
+	SearchWord string `json:"searchWord,omitempty"`
 }
 
 // CommentPostRequest is POST /api/v1/modes/{mode}/comments: a comment on

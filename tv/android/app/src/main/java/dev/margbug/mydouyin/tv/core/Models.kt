@@ -740,6 +740,8 @@ data class CommentPage(
     /** Whether `POST /modes/{mode}/comments` takes a comment here. */
     val canPost: Boolean = false,
     val total: Long = 0,
+    /** Douyin's 大家都在搜 for the video, on the first page (#1683). */
+    val searchWord: String = "",
 )
 
 /** `POST /api/v1/modes/{mode}/comments`: a comment on [id], or with [replyId] a reply in that thread. */

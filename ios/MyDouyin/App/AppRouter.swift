@@ -39,6 +39,8 @@ protocol AppRouting: AnyObject {
     func switchToSearchTab()
     /// Search on `card`'s platform, offering what it is related to (#1491).
     func openSearch(relatedTo card: MediaCard)
+    /// Searches `query` on `source`, closing the players and sheets over the tabs.
+    func search(_ query: String, on source: ModeID)
     func switchToTab(_ tab: AppTab)
     func registerLongPlayer(_ player: LongPlayerViewController)
     func restoreLongPlayerFromPiP(_ player: LongPlayerViewController, completion: @escaping (Bool) -> Void)
@@ -297,6 +299,7 @@ final class AppRouter: AppRouting {
             sheet.prefersScrollingExpandsWhenScrolledToEdge = false
             if vc.leavesAboveClear { sheet.largestUndimmedDetentIdentifier = sheet.selectedDetentIdentifier }
         }
+        vc.onSearch = { [weak self] word, source in self?.search(word, on: source) }
         presenter.present(vc, animated: true)
     }
 
@@ -345,6 +348,12 @@ final class AppRouter: AppRouting {
     func openSearch(relatedTo card: MediaCard) {
         shell?.selectTab(.search)
         shell?.searchController?.offerSearches(relatedTo: card)
+    }
+
+    func search(_ query: String, on source: ModeID) {
+        shell?.selectTab(.search)
+        shell?.searchController?.openSearch(query: query, on: source)
+        shell?.dismiss(animated: true)
     }
 
     func switchToTab(_ tab: AppTab) {

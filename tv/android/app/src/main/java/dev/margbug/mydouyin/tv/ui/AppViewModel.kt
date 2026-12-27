@@ -5580,6 +5580,13 @@ class AppViewModel internal constructor(
         loadSuggest(immediate = true)
     }
 
+    /** Leaves the player to search [word] on [mode], as a tap on 大家都在搜 over Douyin's comments does (#1683). */
+    fun searchFor(word: String, mode: Mode) {
+        openModeSearch(mode)
+        setSearchText(word)
+        submitSearch(word)
+    }
+
     /** Exits locked single-mode search and returns focus to the browse pane it came from (#469). */
     fun exitModeSearch(): Boolean {
         if (page != Page.SEARCH || search.lockedMode == null) return false

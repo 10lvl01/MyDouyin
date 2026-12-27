@@ -291,7 +291,8 @@ internal class DanmakuTab(
 
 /**
  * Comments as a modal sheet at 68% of the window: the short feed's comment button and a detail
- * page open it. Dragging down, the scrim and back close it. With [danmaku] the header also offers 弹幕.
+ * page open it. Dragging down, the scrim and back close it. With [danmaku] the header also offers 弹幕, and with
+ * [onSearch] 大家都在搜 above it, a tap closing the sheet to search the word.
  */
 @Composable
 internal fun PhoneCommentsSheet(
@@ -302,6 +303,7 @@ internal fun PhoneCommentsSheet(
     danmaku: DanmakuTab? = null,
     slide: PhoneSheetSlide = remember { PhoneSheetSlide() },
     scrimColor: Color = MyDouyinColors.current.scrim,
+    onSearch: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     PhoneBottomSheet(onDismiss = onDismiss, detent = 0.68f, containerColor = overVideoSheetColor(), slide = slide, scrimColor = scrimColor) {
@@ -310,7 +312,8 @@ internal fun PhoneCommentsSheet(
             onDismiss()
             if (toAuthor) swipe.onOpenAuthor?.invoke()
         }
-        CommentsPanel(controller, core, onClose = { dismiss() }, inlineMode = false, onVerify = onVerify, modifier = Modifier.weight(1f).then(gestures), danmaku = danmaku)
+        CommentsPanel(controller, core, onClose = { dismiss() }, inlineMode = false, onVerify = onVerify, modifier = Modifier.weight(1f).then(gestures), danmaku = danmaku,
+            onSearch = onSearch?.let { search -> { word -> dismiss { search(word) } } })
     }
 }
 
@@ -349,6 +352,7 @@ private fun CommentsPanel(
     modifier: Modifier,
     danmaku: DanmakuTab? = null,
     lead: CommentsLead? = null,
+    onSearch: ((String) -> Unit)? = null,
 ) {
     val tokens = MyDouyinColors.current
     val context = LocalContext.current
@@ -395,6 +399,7 @@ private fun CommentsPanel(
         if (inlineMode) {
             if (lead == null) InlineCommentsHeader(controller) // else it scrolls with the comments, under the lead
         } else {
+            if (onSearch != null && controller.searchWord.isNotBlank()) CommentSearchBar(controller.searchWord, onSearch)
             CommentsHeader(controller, onClose, danmaku, danmakuSelected) { danmakuSelected = it }
             PhoneHairlineDivider(Modifier)
         }
@@ -648,6 +653,21 @@ private fun AutoTranslateToggle(controller: CommentsController) {
     )
 }
 
+/** Douyin's 大家都在搜, a line of its own above the comments' header (#1683). */
+@Composable
+private fun CommentSearchBar(word: String, onSearch: (String) -> Unit) {
+    val accent = LocalAccent.current
+    Row(
+        Modifier.fillMaxWidth().clickable(onClickLabel = "搜索", role = Role.Button) { onSearch(word) }.height(38.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        PhoneText("大家都在搜：", style = PhoneTypography.meta.copy(fontSize = 13.5.sp), color = MyDouyinColors.current.textSecondary, maxLines = 1)
+        PhoneText(word, Modifier.weight(1f, fill = false), style = PhoneTypography.meta.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Medium), color = accent, maxLines = 1)
+        PhoneIcon(PhoneIcons.Search, null, Modifier.size(12.dp), tint = accent)
+    }
+}
+
 @Composable
 private fun CommentsHeader(
     controller: CommentsController,
@@ -657,22 +677,10 @@ private fun CommentsHeader(
     onDanmakuSelected: (Boolean) -> Unit,
 ) {
     val tokens = MyDouyinColors.current
-    val accent = LocalAccent.current
     val target = controller.target
     val showComments = danmaku == null || !danmakuSelected
     val underline = target.hasEpisodeTab || danmaku != null
     Column(Modifier.fillMaxWidth()) {
-        if (target.searchWord.isNotBlank()) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PhoneText("大家都在搜：", style = PhoneTypography.meta, color = tokens.textTertiary, maxLines = 1)
-                PhoneText(target.searchWord, Modifier.weight(1f, fill = false), style = PhoneTypography.meta.copy(fontWeight = FontWeight.Medium), color = accent, maxLines = 1)
-                PhoneIcon(PhoneIcons.Search, null, Modifier.size(12.dp), tint = accent)
-            }
-        }
         Row(
             Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

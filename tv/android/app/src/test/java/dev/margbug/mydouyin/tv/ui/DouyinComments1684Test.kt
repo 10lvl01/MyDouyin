@@ -58,7 +58,7 @@ class DouyinComments1684Test {
                 val body = if (url.encodedPath == "/api/v1/modes/douyin/comments") {
                     val id = url.queryParameter("id").orEmpty()
                     fetched += id
-                    CoreJson.encodeToString(CommentPage((1..40).map { Comment("$id-$it", author = "网友$it", text = "$id 评论$it") }))
+                    CoreJson.encodeToString(CommentPage((1..40).map { Comment("$id-$it", author = "网友$it", text = "$id 评论$it") }, searchWord = if (id == "v1") "小米SU7" else ""))
                 } else "{}"
                 return MockResponse().addHeader("Connection", "close").setBody(body)
             }
@@ -132,6 +132,24 @@ class DouyinComments1684Test {
         play("v2")
         openComments()
         waitFor { shows("v2 评论1") }
+    }
+
+    /** #1683: 大家都在搜 shows where Douyin suggests a word, and a tap leaves the video to search it. */
+    @Test fun theSuggestedWordIsSearchedOnDouyin() {
+        play("v2")
+        openComments()
+        waitFor { shows("v2 评论1") }
+        assertTrue(!shows("大家都在搜："))
+        closeComments()
+
+        play("v1")
+        openComments()
+        waitFor { shows("大家都在搜：") }
+        compose.onNodeWithText("小米SU7").performClick()
+        waitFor { compose.waitForIdle(); vm.page == Page.SEARCH }
+        assertTrue(vm.remote is RemoteState.Browse)
+        assertEquals("小米SU7" to Mode.DOUYIN, vm.search.submission?.let { it.query to it.mode })
+        assertEquals("小米SU7", vm.search.text)
     }
 
     /** #1686: the video moves up clear of the comments, follows the sheet as it is dragged, and comes back. */

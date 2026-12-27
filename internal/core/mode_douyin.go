@@ -1458,7 +1458,36 @@ func (m *dyMode) Verified(context.Context) error {
 	return nil
 }
 
+// commentSearchWait is how long a video's comments are held for their 大家都在搜
+// word once they are in: past it they show without one.
+const commentSearchWait = 500 * time.Millisecond
+
+// commentSearch looks up the 大家都在搜 word of video id while its comments
+// load: the one it was listed with, else what Douyin says when asked.
+func (m *dyMode) commentSearch(id string) (word func() string) {
+	if v, _ := m.videos.get(id); v.CommentSearch.Word != "" {
+		return func() string { return v.CommentSearch.Word }
+	}
+	got := make(chan string, 1)
+	go func() {
+		p, _ := m.c.CommentSearchPrompt(id)
+		got <- p.Word
+	}()
+	return func() string {
+		select {
+		case w := <-got:
+			return w
+		case <-time.After(commentSearchWait):
+			return ""
+		}
+	}
+}
+
 func (m *dyMode) Comments(ctx context.Context, id, cursor string) (CommentPage, error) {
+	searchWord := func() string { return "" }
+	if cursor == "" {
+		searchWord = m.commentSearch(id)
+	}
 	cs, next, err := m.notes.page(ctx, "comments:"+id, cursor, func() dy.Pager[dy.Comment] { return m.c.Comments(id) })
 	if err != nil {
 		return CommentPage{}, m.readErr(err)
@@ -1470,6 +1499,7 @@ func (m *dyMode) Comments(ctx context.Context, id, cursor string) (CommentPage, 
 	if v, ok := m.videos.get(id); ok && v.Comments > 0 {
 		out.Total = int64(v.Comments)
 	}
+	out.SearchWord = searchWord()
 	return out, nil
 }
 

@@ -448,6 +448,8 @@ struct CoreCommentPage: Codable, Sendable, Hashable {
     /// The signed-in account may post here (POST /api/v1/modes/{mode}/comments).
     @Lenient var canPost: Bool = false
     @Lenient var total: Int64 = 0
+    /// Douyin's 大家都在搜 for the video, on the first page (#1683).
+    @Lenient var searchWord: String = ""
 }
 
 /// POST /api/v1/modes/{mode}/comments: a top-level comment, or a reply under `replyId`.

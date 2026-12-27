@@ -377,6 +377,7 @@ func contractFixtures() map[string]any {
 			NextCursor: "p2",
 			HasMore:    true,
 			Total:      26000,
+			SearchWord: "行者书单",
 		},
 		"commentPostRequest": CommentPostRequest{ID: "BV1xx411c7mD", Text: "回复一下", ReplyID: "c1", ReplyToReplyID: "r1"},
 		"commentLikeRequest": CommentLikeRequest{ID: "BV1xx411c7mD", CommentID: "c1", Like: true},

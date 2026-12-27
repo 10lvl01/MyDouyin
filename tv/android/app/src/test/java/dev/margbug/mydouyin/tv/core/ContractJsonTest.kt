@@ -166,6 +166,7 @@ class ContractJsonTest {
         assertEquals("https://example.com/reply.jpg", comment.replies.single().images.single())
         assertTrue(comments.hasMore)
         assertEquals(26000L, comments.total)
+        assertEquals("行者书单", comments.searchWord)
         assertFalse(comments.canPost)
         assertEquals(listOf("广东", "作者"), listOf(comment.location, comment.replyTo))
         assertTrue(comment.liked && comment.pinned && comment.vip && comment.isAuthor && comment.translatable)

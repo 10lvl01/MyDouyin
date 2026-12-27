@@ -1546,6 +1546,7 @@ private fun ShortDrawerSheet(
     PhoneCommentsSheet(
         comments, vm.client, vm::startVerification, swipe, danmakuTab(vm, session), slide,
         scrimColor = if (clear) Color.Transparent else MyDouyinColors.current.scrim,
+        onSearch = { vm.searchFor(it, session.source) },
     ) { host.closeSheet() }
 }
 
