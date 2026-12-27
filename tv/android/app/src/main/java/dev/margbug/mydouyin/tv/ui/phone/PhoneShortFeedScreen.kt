@@ -414,6 +414,8 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     // The full-screen feed floats into picture-in-picture as the long player does: the window shows the picture alone.
     val pip = LocalPipController.current.takeUnless { host.embedded }
     val inPip = pip?.inPip == true
+    // 左滑进入作者主页 (#1689) is about Douyin's videos alone.
+    val swipesToAuthor = session?.source != Mode.DOUYIN || vm.leftSwipeOpensAuthor
     val gestures = host.interactive && !douyinShare && session != null && !listening && !inPip && !locked
     val slideScope = rememberCoroutineScope()
     // Kept while the video stays, so its comments open again as they were left (#1684).
@@ -458,7 +460,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         setClean(out)
                     },
-                    onCreator = if (turning == null && !picturesComing && canOpenCreatorPage(session, card)) openPage else null,
+                    onCreator = if (swipesToAuthor && turning == null && !picturesComing && canOpenCreatorPage(session, card)) openPage else null,
                     // The swipe-back container moves the page with the finger instead.
                     onBack = if (swipeBack) null else host.back,
                 ),
@@ -533,18 +535,23 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         var userPaused by remember(session?.sessionId) { mutableStateOf(false) }
         LaunchedEffect(pb.isPlaying) { if (pb.isPlaying) userPaused = false }
         // Douyin's sideways swipes (#987): the top quarter steps the top tabs, or opens the author where there are
-        // none; the middle opens the author on a leftward swipe, as the avatar does; the bottom quarter seeks.
+        // none; the middle opens the author on a leftward swipe, as the avatar does; the bottom quarter seeks. Without
+        // 左滑进入作者主页 all but the tabs' quarter seeks.
         val openCreator = if (canOpenCreatorPage(session, card)) openPage else null
         val sideways = if (session?.source != Mode.DOUYIN) null else { zone: SidewaysZone, leftward: Boolean ->
             val swipeTab = host.swipeTab
             when {
                 picturesComing -> Unit
                 zone == SidewaysZone.TOP && swipeTab != null -> swipeTab(if (leftward) 1 else -1)
-                leftward -> openCreator?.invoke()
+                leftward && swipesToAuthor -> openCreator?.invoke()
             }
         }
+        val seeksFrom = { zone: SidewaysZone ->
+            zone == SidewaysZone.BOTTOM ||
+                !swipesToAuthor && canShowProgress && !picturesComing && (zone == SidewaysZone.MIDDLE || host.swipeTab == null)
+        }
         val creatorPush = LocalCreatorPush.current
-        val pageFrom = if (sideways == null || openCreator == null || picturesComing) null else { zone: SidewaysZone ->
+        val pageFrom = if (sideways == null || openCreator == null || picturesComing || !swipesToAuthor) null else { zone: SidewaysZone ->
             creatorPush.takeIf { zone != SidewaysZone.BOTTOM && (zone != SidewaysZone.TOP || host.swipeTab == null) && it?.page == null }
         }
         fun playPause() {
@@ -609,6 +616,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                 stepsFrom = { at -> at.y >= stepBandPx },
                 slide = slide,
                 onSideways = sideways,
+                seeksFrom = seeksFrom,
                 pageFrom = pageFrom,
                 verticalPan = if (portrait || LocalInMultiWindow.current) null else { at, stage ->
                     val strip = feedStripAt(at.x / stage.width.coerceAtLeast(1))
@@ -905,7 +913,7 @@ private fun rememberShortProgress(pb: PlaybackController, sessionId: String?, re
  * Taps follow [shortFeedTap] (a single tap waits out the double-tap window, as iOS's 280ms debounce); a like
  * puts a heart where the finger was, a hold plays at 2× until release. With 四象限自定义手势 on, a double tap or
  * hold runs what its quadrant is bound to instead (#1032). Vertical swipes step the feed and a horizontal drag seeks,
- * or goes to [onSideways] above the bottom quarter, all in [TouchStageGestures], which claims the first axis past slop.
+ * or goes to [onSideways] where [seeksFrom] says no, all in [TouchStageGestures], which claims the first axis past slop.
  */
 @Composable
 private fun StageGestures(
@@ -923,6 +931,7 @@ private fun StageGestures(
     stepsFrom: (Offset) -> Boolean,
     slide: ShortSlide,
     onSideways: ((SidewaysZone, Boolean) -> Unit)?,
+    seeksFrom: (SidewaysZone) -> Boolean,
     pageFrom: ((SidewaysZone) -> CreatorPush?)?,
     verticalPan: ((Offset, IntSize) -> VerticalPan?)?,
     photos: PhotoSlides?,
@@ -989,7 +998,7 @@ private fun StageGestures(
             previousEpisodeNumber = prevEpisode?.number ?: 0,
             previousEpisodeDurationMs = prevEpisode?.durationMs ?: 0L,
             onRewindPreviousEpisode = if (prevEpisode != null) vm::rewindToPreviousEpisode else null,
-            stepsFrom = stepsFrom, slide = slide, onSideways = onSideways,
+            stepsFrom = stepsFrom, slide = slide, onSideways = onSideways, seeksFrom = seeksFrom,
             verticalPan = verticalPan, sidewaysPan = photos, pageFrom = pageFrom,
         )
     }

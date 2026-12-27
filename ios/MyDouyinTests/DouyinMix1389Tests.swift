@@ -288,6 +288,26 @@ final class DouyinMix1389Tests: XCTestCase {
         }
     }
 
+    /// With 左滑进入作者主页 off a sideways drag scrubs the video, and a tap on the avatar is the way to its author (#1689).
+    func testSidewaysDragsScrubWithTheAuthorSwipeOff() async throws {
+        let harness = try DouyinHarness()
+        MockURLProtocol.route("/api/v1/play", 200, try await session(routes: "[]"))
+        harness.store.settings.leftSwipeOpensAuthor = false
+        let feed = ShortFeedViewController(items: [harness.card("ep60")], store: harness.store, router: harness.router)
+        window = harness.show(feed)
+        await waitFor("the clip's minute", in: window) { feed.view.shows("/ 01:00") || feed.view.shows("/ 1:00") }
+        let width = feed.view.bounds.width
+        XCTAssertEqual(feed.performHorizontalSwipe(startX: 100, translationX: width / 2, velocityX: 900), .scrub)
+        await waitFor("the middle of the clip", in: window) { (29...32).contains(feed.currentVideoPosition?.seconds ?? 0) }
+        XCTAssertEqual(feed.performHorizontalSwipe(startX: 380, translationX: -width / 3, velocityX: -900), .scrub)
+        await waitFor("twenty seconds back", in: window) { (9...13).contains(feed.currentVideoPosition?.seconds ?? 0) }
+        XCTAssertNil(feed.presentedViewController)
+        XCTAssertNil(feed.performHorizontalSwipe(startX: 20, translationX: 90, velocityX: 900), "the edge goes back")
+
+        harness.store.settings.leftSwipeOpensAuthor = true
+        XCTAssertEqual(feed.performHorizontalSwipe(startX: 200, translationX: -20, velocityX: -100), .creatorProfile)
+    }
+
     func testVideoOutsideAMixHasNoMixTab() async throws {
         let harness = try DouyinHarness()
         MockURLProtocol.route("/api/v1/play", 200, try await session(routes: "[]"))

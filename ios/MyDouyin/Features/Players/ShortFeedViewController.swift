@@ -93,6 +93,8 @@ final class ShortFeedViewController: UIViewController {
         case channelSwitch
         /// Right region: left swipe opens the current video's creator profile (#1269).
         case creatorProfile
+        /// With 左滑进入作者主页 off, below the quarter that switches channels: the video's position (#1689).
+        case scrub
     }
 
     /// Leading boundary (fraction of view width) for the right-side creator-profile swipe zone.
@@ -1019,7 +1021,7 @@ final class ShortFeedViewController: UIViewController {
                     to: self,
                     edgeWidth: 44,
                     allowFullWidth: { [weak self] gesture in
-                        guard let self, !self.embedded, !self.isCleanScreen, !self.isScrubbingActive else { return false }
+                        guard let self, !self.embedded, !self.isCleanScreen, !self.isScrubbingActive, !self.scrubsSideways else { return false }
                         return !self.isPointInBottomScrubberZone(gesture.location(in: self.view))
                     },
                     shouldBegin: { [weak self] gesture in
@@ -1825,11 +1827,32 @@ final class ShortFeedViewController: UIViewController {
     private var currentCreatorCard: MediaCard? {
         guard pages.indices.contains(currentIndex),
               case .shortVideo(let card) = pages[currentIndex],
-              card.source == .douyin || card.source == .tiktok || card.source.isTimelineLayout,
+              card.source == .douyin && store.settings.leftSwipeOpensAuthor || card.source == .tiktok || card.source.isTimelineLayout,
               !card.authorId.isEmpty else {
             return nil
         }
         return card
+    }
+
+    /// Whether sideways drags over the picture scrub it: a 抖音 video, with 左滑进入作者主页 off (#1689).
+    private var scrubsSideways: Bool {
+        guard !store.settings.leftSwipeOpensAuthor, pages.indices.contains(currentIndex),
+              case .shortVideo(let card) = pages[currentIndex] else { return false }
+        return card.source == .douyin && !card.isLive && (card.extra["photoCount"]?.intValue ?? 0) == 0 && activeCell?.showsPhotos == false
+    }
+
+    private func swipeZone(from start: CGPoint, velocityX: CGFloat) -> HorizontalSwipeZone? {
+        if scrubsSideways, !canHandleChannelSwipe || start.y >= view.bounds.height * 0.25 {
+            // The swipe back from the edge goes on over a feed of its own.
+            return !embedded && start.x <= 44 && velocityX > 0 ? nil : .scrub
+        }
+        return Self.horizontalSwipeZone(
+            startX: start.x,
+            viewWidth: view.bounds.width,
+            velocityX: velocityX,
+            canSwitchChannel: canHandleChannelSwipe,
+            canOpenCreator: currentCreatorCard != nil
+        )
     }
 
     private var canHandleChannelSwipe: Bool {
@@ -1838,16 +1861,14 @@ final class ShortFeedViewController: UIViewController {
 
     @discardableResult
     func performHorizontalSwipe(startX: CGFloat, translationX: CGFloat, velocityX: CGFloat) -> HorizontalSwipeZone? {
-        guard let zone = Self.horizontalSwipeZone(
-            startX: startX,
-            viewWidth: view.bounds.width,
-            velocityX: velocityX != 0 ? velocityX : translationX,
-            canSwitchChannel: canHandleChannelSwipe,
-            canOpenCreator: currentCreatorCard != nil
-        ) else {
+        guard let zone = swipeZone(from: CGPoint(x: startX, y: view.bounds.midY), velocityX: velocityX != 0 ? velocityX : translationX) else {
             return nil
         }
         switch zone {
+        case .scrub:
+            activeCell?.beginScrub()
+            activeCell?.scrub(by: translationX / max(view.bounds.width, 1))
+            activeCell?.endScrub()
         case .creatorProfile:
             if let card = currentCreatorCard, (translationX < -72 || velocityX < -550) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -1865,15 +1886,24 @@ final class ShortFeedViewController: UIViewController {
     @objc private func handleCreatorSwipePan(_ gesture: UIPanGestureRecognizer) {
         let translation = gesture.translation(in: view)
         let velocity = gesture.velocity(in: view)
-        let zone = activeHorizontalSwipeZone ?? Self.horizontalSwipeZone(
-            startX: gesture.location(in: view).x - translation.x,
-            viewWidth: view.bounds.width,
-            velocityX: velocity.x != 0 ? velocity.x : translation.x,
-            canSwitchChannel: canHandleChannelSwipe,
-            canOpenCreator: currentCreatorCard != nil
+        let at = gesture.location(in: view)
+        let zone = activeHorizontalSwipeZone ?? swipeZone(
+            from: CGPoint(x: at.x - translation.x, y: at.y - translation.y), velocityX: velocity.x != 0 ? velocity.x : translation.x
         )
         guard let zone else {
             collectionView.transform = .identity
+            return
+        }
+        if zone == .scrub {
+            switch gesture.state {
+            case .began:
+                activeCell?.beginScrub()
+            case .changed:
+                activeCell?.scrub(by: translation.x / max(view.bounds.width, 1))
+            default:
+                activeHorizontalSwipeZone = nil
+                activeCell?.endScrub()
+            }
             return
         }
         switch gesture.state {
@@ -1888,6 +1918,8 @@ final class ShortFeedViewController: UIViewController {
             case .channelSwitch:
                 let damped = max(-24, min(24, translation.x * 0.14))
                 collectionView.transform = CGAffineTransform(translationX: damped, y: 0)
+            case .scrub:
+                break
             }
         case .ended:
             activeHorizontalSwipeZone = nil
@@ -1905,6 +1937,8 @@ final class ShortFeedViewController: UIViewController {
                     let dir = translation.x != 0 ? translation.x : velocity.x
                     onChannelSwipe?(dir < 0 ? 1 : -1)
                 }
+            case .scrub:
+                break
             }
         case .cancelled, .failed:
             activeHorizontalSwipeZone = nil
@@ -2887,7 +2921,7 @@ extension ShortFeedViewController: UIGestureRecognizerDelegate {
             let loc = dismissPan.location(in: view)
             guard !isPointInBottomScrubberZone(loc) else { return false }
             let v = dismissPan.velocity(in: view)
-            if loc.x > 44, picturesTake(v.x) { return false }
+            if loc.x > 44, picturesTake(v.x) || scrubsSideways { return false }
             return v.x > 0 && abs(v.x) > abs(v.y) * 1.2
         }
 
@@ -2897,15 +2931,7 @@ extension ShortFeedViewController: UIGestureRecognizerDelegate {
             let v = creatorSwipePanGesture.velocity(in: view)
             guard !picturesTake(v.x) else { return false }
             guard abs(v.x) > 80 && abs(v.x) > abs(v.y) * 1.4 else { return false }
-            guard let zone = Self.horizontalSwipeZone(
-                startX: loc.x,
-                viewWidth: view.bounds.width,
-                velocityX: v.x,
-                canSwitchChannel: canHandleChannelSwipe,
-                canOpenCreator: currentCreatorCard != nil
-            ) else {
-                return false
-            }
+            guard let zone = swipeZone(from: loc, velocityX: v.x) else { return false }
             activeHorizontalSwipeZone = zone
             return true
         }
@@ -3235,6 +3261,14 @@ private final class ShortFeedCell: UICollectionViewCell {
         photoStage.isPlaying = playing
         hairlineScrubber.isHidden = !urls.isEmpty
     }
+
+    /// A drag over the picture moves the scrubber too (#1689). The stage's width is the whole video, a minute at most.
+    func beginScrub() { hairlineScrubber.beginScrub() }
+    func scrub(by widths: CGFloat) {
+        let sec = CGFloat(scrubStartSec) + widths * CGFloat(min(totalDurationSec, 60))
+        hairlineScrubber.scrub(to: sec / CGFloat(totalDurationSec))
+    }
+    func endScrub() { hairlineScrubber.endScrub() }
 
     func leavePhotos() {
         photoStage.isPlaying = false
@@ -5649,13 +5683,31 @@ private final class HairlineScrubberView: UIControl {
         thumbDot.layer.cornerRadius = dotSize / 2
     }
 
-    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+    func beginScrub() {
         isDragging = true
         onBeginScrub?()
-        updateProgress(for: touch)
         UIView.animate(withDuration: 0.14) {
             self.layoutTrack()
         }
+    }
+
+    func scrub(to value: CGFloat) {
+        progress = min(max(value, 0), 1)
+        layoutTrack()
+        onValueChanged?(progress)
+    }
+
+    func endScrub() {
+        isDragging = false
+        UIView.animate(withDuration: 0.16) {
+            self.layoutTrack()
+        }
+        onEndScrub?(progress)
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        beginScrub()
+        updateProgress(for: touch)
         return true
     }
 
@@ -5668,27 +5720,15 @@ private final class HairlineScrubberView: UIControl {
         if let touch {
             updateProgress(for: touch)
         }
-        finishDragging()
+        endScrub()
     }
 
     override func cancelTracking(with event: UIEvent?) {
-        finishDragging()
+        endScrub()
     }
 
     private func updateProgress(for touch: UITouch) {
-        let w = max(bounds.width, 1)
-        let x = touch.location(in: self).x
-        progress = min(max(x / w, 0), 1)
-        layoutTrack()
-        onValueChanged?(progress)
-    }
-
-    private func finishDragging() {
-        isDragging = false
-        UIView.animate(withDuration: 0.16) {
-            self.layoutTrack()
-        }
-        onEndScrub?(progress)
+        scrub(to: touch.location(in: self).x / max(bounds.width, 1))
     }
 }
 

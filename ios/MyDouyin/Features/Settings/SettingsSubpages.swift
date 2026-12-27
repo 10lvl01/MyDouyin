@@ -1175,7 +1175,7 @@ final class AccountAndProxyViewController: UIViewController {
     }
 
     private func adRow(at indexPath: IndexPath) -> (title: String, rule: WritableKeyPath<DouyinAdRules, Bool>)? {
-        let i = indexPath.row - store.douyinChannelCatalog.count - 3
+        let i = indexPath.row - store.douyinChannelCatalog.count - 4
         return adRows.indices.contains(i) ? adRows[i] : nil
     }
 
@@ -1277,7 +1277,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
         guard let sec = Section(rawValue: section) else { return 0 }
         switch sec {
         case .network: return NetworkRow.allCases.count
-        case .douyin: return store.douyinChannelCatalog.count + 3 + adRows.count // 已屏蔽作者, 屏蔽关键词 and 推荐画幅 between them
+        case .douyin: return store.douyinChannelCatalog.count + 4 + adRows.count // 已屏蔽作者, 屏蔽关键词, 推荐画幅 and 左滑进入作者主页 between them
         case .accounts: return accountModes.count
         }
     }
@@ -1416,6 +1416,19 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                     value: store.settings.douyinOrient.title,
                     showsDisclosure: true
                 )
+                return cell
+            }
+            if indexPath.row == store.douyinChannelCatalog.count + 3 {
+                let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+                cell.configure(
+                    symbol: "hand.draw",
+                    badgeColor: Theme.accent(for: .douyin),
+                    title: "左滑进入作者主页",
+                    subtitle: "关闭后在画面中间左右滑动调节播放进度，点头像仍可进入主页",
+                    isOn: store.settings.leftSwipeOpensAuthor
+                ) { [weak self] isOn in
+                    self?.store.settings.leftSwipeOpensAuthor = isOn
+                }
                 return cell
             }
             guard store.douyinChannelCatalog.indices.contains(indexPath.row) else {

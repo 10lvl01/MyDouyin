@@ -1120,6 +1120,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                     }
                     add {
                         SettingsSwitchRow(
+                            PhoneIcons.User,
+                            "左滑进入作者主页",
+                            vm.leftSwipeOpensAuthor,
+                            subtitle = "关闭后在画面中间左右滑动调节播放进度，点头像仍可进入主页",
+                        ) { on -> vm.updateLeftSwipeOpensAuthor(on) }
+                    }
+                    add {
+                        SettingsSwitchRow(
                             PhoneIcons.SkipForward,
                             stringResource(R.string.dy_skip_photos),
                             s.douyinFilter.skipPhotos,

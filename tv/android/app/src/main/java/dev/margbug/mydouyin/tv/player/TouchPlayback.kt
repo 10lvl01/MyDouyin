@@ -806,7 +806,7 @@ internal fun sidewaysZone(y: Float, height: Float): SidewaysZone = when {
     else -> SidewaysZone.MIDDLE
 }
 
-/** How far a sideways swipe above the bottom quarter must travel before it counts. */
+/** How far a sideways swipe that does not seek must travel before it counts. */
 internal val SidewaysSwipe = 56.dp
 
 /** A vertical drag a stage takes for itself instead of a step (#1081): [move] gets its dy in px from the press, [end] its lift. */
@@ -873,11 +873,12 @@ internal fun TouchStageGestures(
     /** The vertical feed's stage, moved by a vertical drag (#792). */
     slide: ShortSlide? = null,
     /**
-     * The phone feed's sideways swipes (#987): a horizontal drag from the bottom quarter still seeks, one from
-     * above it gets this on release past [SidewaysSwipe] with its zone and whether it went leftward. Null seeks
-     * from anywhere.
+     * The phone feed's sideways swipes (#987): a horizontal drag [seeksFrom] does not take gets this on release past
+     * [SidewaysSwipe] with its zone and whether it went leftward. Null seeks from anywhere.
      */
     onSideways: ((zone: SidewaysZone, leftward: Boolean) -> Unit)? = null,
+    /** Where a horizontal drag still seeks with [onSideways]: the bottom quarter, and more with 左滑进入作者主页 off (#1689). */
+    seeksFrom: (SidewaysZone) -> Boolean = { it == SidewaysZone.BOTTOM },
     /**
      * The pan a vertical drag from this point of a stage this size takes instead of stepping, or null to step:
      * the landscape phone feed's brightness and volume at its sides (#1081).
@@ -891,6 +892,7 @@ internal fun TouchStageGestures(
 ) {
     val sessionId = pb.session?.sessionId
     val sideways by rememberUpdatedState(onSideways)
+    val seeksAt by rememberUpdatedState(seeksFrom)
     val panFrom by rememberUpdatedState(verticalPan)
     val panSideways by rememberUpdatedState(sidewaysPan)
     val pullsPage by rememberUpdatedState(pageFrom)
@@ -955,7 +957,7 @@ internal fun TouchStageGestures(
                 return@awaitEachGesture
             }
             val swipe = sideways
-            if (swipe != null && zone != SidewaysZone.BOTTOM) {
+            if (swipe != null && !seeksAt(zone)) {
                 var dx = delta.x
                 val released = drag(first.id) {
                     dx = it.position.x - down.position.x
