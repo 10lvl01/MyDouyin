@@ -1377,6 +1377,21 @@ struct CoreDownloadRequest: Encodable, Sendable, Hashable {
 }
 
 /// One download job; the `download.updated` event carries the same shape.
+/// One of 番茄's 自定义书源 (#1652); one not `readable` only finds books.
+struct CoreFanqieSource: Codable, Sendable, Hashable {
+    @Lenient var id: String = ""
+    @Lenient var name: String = ""
+    @Lenient var baseUrl: String = ""
+    @Lenient var enabled: Bool = false
+    @Lenient var readable: Bool = false
+}
+
+struct CoreFanqieSources: Codable, Sendable, Hashable {
+    @Lenient var sources: [CoreFanqieSource] = []
+    /// How many an import added.
+    @Lenient var added: Int = 0
+}
+
 struct CoreDownloadItem: Codable, Sendable, Hashable {
     @Lenient var jobId: String = ""
     @Lenient var source: ModeID = ModeID()
@@ -1389,7 +1404,7 @@ struct CoreDownloadItem: Codable, Sendable, Hashable {
     @Lenient var episodeIndex: Int = 0
     @Lenient var episodeId: String = ""
     @Lenient var quality: String = ""
-    /// "video" or "audio".
+    /// "video", "audio" or "comic", a chapter the reader opens and no player.
     @Lenient var mediaType: String = ""
     /// "progressive" (one file at `filePath`) or "hls" (a local bundle the core serves at `fileUrl`).
     @Lenient var streamType: String = ""
@@ -1417,6 +1432,7 @@ struct CoreDownloadItem: Codable, Sendable, Hashable {
     }
 
     var isAudio: Bool { mediaType == "audio" }
+    var isComic: Bool { mediaType == "comic" }
 
     /// The finished single file, when it is still on disk.
     func localFile(fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:)) -> URL? {

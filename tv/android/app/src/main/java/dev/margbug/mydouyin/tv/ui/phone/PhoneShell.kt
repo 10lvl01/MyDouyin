@@ -322,9 +322,12 @@ private fun HeaderModeActions(vm: AppViewModel) {
     val tokens = MyDouyinColors.current
     val gridToggle = vm.mode == Mode.DOUYIN && vm.channelId in DOUYIN_RECOMMEND_CHANNELS
     val importBooks = vm.mode == Mode.FANQIE && vm.channelId == "shelf"
+    val bookSources = vm.mode == Mode.FANQIE && !importBooks
     val comicSources = vm.supportsComicSources(vm.mode)
     val pluginSettings = vm.modeSupportsPluginSettings(vm.mode)
-    if (!gridToggle && !importBooks && !comicSources && !pluginSettings) return
+    if (!gridToggle && !importBooks && !bookSources && !comicSources && !pluginSettings) return
+    var bookSourcesOpen by remember { mutableStateOf(false) }
+    vm.client?.takeIf { bookSourcesOpen }?.let { core -> PhoneRootSheet { FanqieSourcesSheet(core) { bookSourcesOpen = false } } }
     Row(
         modifier = Modifier.padding(end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -344,6 +347,20 @@ private fun HeaderModeActions(vm: AppViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 PhoneText(label, style = PhoneTypography.meta.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+            }
+        }
+        if (bookSources) {
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(CircleShape)
+                    .background(tokens.surface)
+                    .border(1.dp, tokens.hairline, CircleShape)
+                    .clickable(role = Role.Button) { bookSourcesOpen = true }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                PhoneText("书源管理", style = PhoneTypography.meta.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
             }
         }
         if (comicSources) {

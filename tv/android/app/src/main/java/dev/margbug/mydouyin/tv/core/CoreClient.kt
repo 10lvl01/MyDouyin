@@ -465,6 +465,15 @@ class CoreClient(
     suspend fun saveReadProgress(p: ReadProgress, source: Mode = Mode.FANQIE) {
         post<ReadProgress, Map<String, Boolean>>(v1("modes", source.id, "progress"), p)
     }
+    /** 番茄's 自定义书源 (#1652); each call answers with the list as it is then. */
+    suspend fun fanqieSources(): FanqieSources = get(v1("fanqie", "sources"))
+
+    /** [text] is a source's JSON, a list of them, or a link to either. */
+    suspend fun importFanqieSources(text: String): FanqieSources = post(v1("fanqie", "sources"), FanqieSourceImport(text))
+    suspend fun setFanqieSourceEnabled(id: String, on: Boolean): FanqieSources =
+        send("PUT", v1("fanqie", "sources", id), json(FanqieSourceUpdate(on)))
+    suspend fun deleteFanqieSource(id: String): FanqieSources = send("DELETE", v1("fanqie", "sources", id))
+
     suspend fun fanqieAudioTones(book: String): FanqieAudioTones =
         get(v1("fanqie", "audio", "tones").addQueryParameter("book", book))
     suspend fun fanqieAudioPlay(book: String, item: String, tone: Long = 0L): FanqieAudioPlay =

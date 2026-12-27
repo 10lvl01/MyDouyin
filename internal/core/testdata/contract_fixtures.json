@@ -850,6 +850,18 @@
     "action": "removeRecent",
     "on": true
   },
+  "fanqieSources": {
+    "sources": [
+      {
+        "id": "demo",
+        "name": "演示书源",
+        "baseUrl": "https://books.example",
+        "enabled": true,
+        "readable": true
+      }
+    ],
+    "added": 1
+  },
   "feedPage": {
     "hero": null,
     "shelves": [

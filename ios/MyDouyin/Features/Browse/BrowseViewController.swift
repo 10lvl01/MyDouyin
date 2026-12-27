@@ -843,6 +843,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             browseQuickActionButton.isHidden = false
             browseQuickActionButton.configure(symbolName: "square.and.arrow.down", title: "导入本地书")
             browseQuickActionButton.accessibilityLabel = "导入本地书"
+        case .fanqie:
+            browseQuickActionButton.isHidden = false
+            browseQuickActionButton.configure(symbolName: "books.vertical", title: "书源管理")
+            browseQuickActionButton.accessibilityLabel = "书源管理"
         default:
             if store.activeMode.capabilities.contains(.comicSources) {
                 browseQuickActionButton.isHidden = false
@@ -2539,6 +2543,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         switch store.activeMode {
         case .live:
             presentLiveActions()
+        case .fanqie where activeChannel?.id != "shelf":
+            router.openFanqieSources(from: self)
         case .fanqie:
             guard let client = store.coreClient else { return }
             LocalBookImporter.present(client: client, from: self) { [weak self] in self?.reloadFanqieShelf() }

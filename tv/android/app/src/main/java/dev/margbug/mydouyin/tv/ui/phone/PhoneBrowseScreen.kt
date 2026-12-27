@@ -731,6 +731,12 @@ internal fun TabletChannelStrip(vm: AppViewModel) {
             )
             Spacer(Modifier.width(6.dp))
         }
+        if (vm.mode == Mode.FANQIE && vm.channelId != "shelf") {
+            var open by remember { mutableStateOf(false) }
+            vm.client?.takeIf { open }?.let { core -> PhoneRootSheet { FanqieSourcesSheet(core) { open = false } } }
+            PhoneSecondaryButton(label = "书源管理", onClick = { open = true }, leadingIcon = PhoneIcons.Sliders, height = 34.dp)
+            Spacer(Modifier.width(6.dp))
+        }
         if (vm.supportsComicSources(vm.mode)) {
             PhoneSecondaryButton(
                 label = "漫源管理",

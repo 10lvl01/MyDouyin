@@ -89,7 +89,7 @@ internal fun episodeBatch(store: DownloadsStore, request: DownloadRequest): Epis
 }
 
 @Composable
-internal fun EpisodeDownloadSheet(store: DownloadsStore, request: DownloadRequest, episodes: List<Episode>, onDismiss: () -> Unit) {
+internal fun EpisodeDownloadSheet(store: DownloadsStore, request: DownloadRequest, episodes: List<Episode>, comic: Boolean = false, onDismiss: () -> Unit) {
     key(request.source, request.id, request.routeId) {
         PhoneDramaEpisodeSheet(
             title = request.title,
@@ -97,6 +97,7 @@ internal fun EpisodeDownloadSheet(store: DownloadsStore, request: DownloadReques
             currentIndex = request.episodeIndex,
             onDismiss = onDismiss,
             batch = episodeBatch(store, request),
+            comic = comic,
         )
     }
 }

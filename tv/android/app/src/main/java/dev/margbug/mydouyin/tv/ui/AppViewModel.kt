@@ -56,6 +56,7 @@ import dev.margbug.mydouyin.tv.core.DmConversation
 import dev.margbug.mydouyin.tv.core.DmThread
 import dev.margbug.mydouyin.tv.core.DiagnosticsSnapshot
 import dev.margbug.mydouyin.tv.core.DiskEntry
+import dev.margbug.mydouyin.tv.core.isComic
 import dev.margbug.mydouyin.tv.core.DownloadItem
 import dev.margbug.mydouyin.tv.core.Episode
 import dev.margbug.mydouyin.tv.core.ErrorAction
@@ -3225,6 +3226,10 @@ class AppViewModel internal constructor(
         streamsOn: Boolean = false,
     ) {
         val c = client ?: return
+        if (item.isComic) {
+            openComicReader(MediaCard(item.source, item.id, title = item.title, author = item.author, cover = item.cover), chapterId = item.episodeId)
+            return
+        }
         val drama = offlineEpisodes(downloads.items, item).takeIf { eps -> eps.size > 1 && eps.any { it.jobId == item.jobId } }
         val card = MediaCard(
             source = item.source,

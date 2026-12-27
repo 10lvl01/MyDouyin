@@ -128,7 +128,7 @@ internal fun PhoneLongPickerSheet(vm: AppViewModel, session: PlaySession, initia
             routeId = routeId,
             quality = session.qualities.firstOrNull { it.active }?.id.orEmpty(),
         )
-        EpisodeDownloadSheet(vm.downloads, request, episodes, onDismiss)
+        EpisodeDownloadSheet(vm.downloads, request, episodes, onDismiss = onDismiss)
         return
     }
     PhoneBottomSheet(onDismiss = onDismiss, detent = 0.65f) {

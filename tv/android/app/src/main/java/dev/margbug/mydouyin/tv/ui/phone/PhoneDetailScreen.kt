@@ -426,8 +426,9 @@ internal fun PhoneDetailScreen(
     val studio = producer?.title ?: baseCard.author.ifEmpty { vm.modeInfo(source).label }
     val yearArea = listOf(baseDet?.year.orEmpty(), baseDet?.area.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
     val commentLabel = if (book) "书评" else "剧评"
-    val canDownload = !activeCard.isLive && source != Mode.LIVE && source != Mode.FANQIE && !comic
-    val canBatch = canDownload && !upcoming && vm.supportsBatchDownload(source) && episodes.size > 1
+    val canDownload = !activeCard.isLive && source != Mode.LIVE && source != Mode.FANQIE &&
+        (!comic || "comic_sources" in vm.modeInfo(source).capabilities)
+    val canBatch = canDownload && !upcoming && (comic || vm.supportsBatchDownload(source)) && episodes.size > 1
     var batchOpen by remember(activeCard.id, route?.id) { mutableStateOf(false) }
 
     val theme = detailMoodTheme(ArtworkMood.of("${source.id}/${activeCard.id}"))
@@ -851,7 +852,7 @@ internal fun PhoneDetailScreen(
             )
 
             if (batchOpen && canBatch) {
-                EpisodeDownloadSheet(vm.downloads, currentDownload(), episodes) { batchOpen = false }
+                EpisodeDownloadSheet(vm.downloads, currentDownload(), episodes, comic = comic) { batchOpen = false }
             }
             if (moreOpen) {
                 val rows = buildList {

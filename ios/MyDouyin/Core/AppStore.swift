@@ -734,13 +734,13 @@ final class AppStore {
 
     /// Queues one episode of `card` (POST /api/v1/downloads); the core fetches it in the background.
     func enqueueDownload(
-        for card: MediaCard, episodeIndex: Int = 0, episodeId: String = "", routeId: String = "",
+        for card: MediaCard, episodeIndex: Int = 0, episodeId: String = "", episodeTitle: String? = nil, routeId: String = "",
         quality: String = "", audioQuality: String = ""
     ) async throws {
         let client = try await self.client()
         let item = try await client.enqueueDownload(CoreDownloadRequest(
             source: card.source, id: card.id,
-            title: card.title, subtitle: card.subtitle, author: card.author, cover: client.rawImageURL(card.coverURL),
+            title: card.title, subtitle: episodeTitle ?? card.subtitle, author: card.author, cover: client.rawImageURL(card.coverURL),
             aspect: card.aspect.rawValue, routeId: routeId, episodeIndex: episodeIndex, episodeId: episodeId,
             quality: quality, audioQuality: audioQuality
         ))

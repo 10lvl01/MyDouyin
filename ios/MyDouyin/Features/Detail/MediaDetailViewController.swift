@@ -2528,9 +2528,10 @@ final class MediaDetailViewController: UIViewController {
         launchEpisode(at: startIndex)
     }
 
-    /// Video and audio a player opens can be downloaded; live rooms, novels and comics cannot.
+    /// Video and audio a player opens and the chapters of a comic source can be downloaded; live rooms and novels cannot.
     private var canDownload: Bool {
-        !store.usesMockData && !card.isLive && card.source != .live && card.source != .fanqie && !card.source.isComicMode
+        !store.usesMockData && !card.isLive && card.source != .live && card.source != .fanqie
+            && (!card.source.isComicMode || card.source.capabilities.contains(.comicSources))
     }
 
     /// Queues the episode the primary button would play (POST /api/v1/downloads).
@@ -2538,6 +2539,11 @@ final class MediaDetailViewController: UIViewController {
         let currentDetail = activeSeasonDetail
         let targetCard = activeSeasonCard
         let route = currentDetail.routes.first { $0.id == currentDetail.resumeRouteId } ?? currentDetail.routes.first
+        if card.source.isComicMode, let chapters = route?.episodes, !chapters.isEmpty {
+            let picker = ChapterDownloadViewController(comic: targetCard, chapters: chapters, routeId: route?.id ?? "", store: store)
+            present(UINavigationController(rootViewController: picker), animated: true)
+            return
+        }
         let index = currentDetail.resumeEpisodeIndex
         let episodeId = route?.episodes.first { $0.index == index }?.id ?? ""
         Task { [weak self] in

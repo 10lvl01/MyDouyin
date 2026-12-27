@@ -630,7 +630,7 @@ type DownloadItem struct {
 	EpisodeIndex int     `json:"episodeIndex"`
 	EpisodeID    string  `json:"episodeId"`
 	Quality      string  `json:"quality"`
-	MediaType    string  `json:"mediaType"`  // video audio
+	MediaType    string  `json:"mediaType"`  // video audio comic
 	StreamType   string  `json:"streamType"` // progressive hls
 	Status       string  `json:"status"`
 	Progress     float64 `json:"progress"`

@@ -874,6 +874,26 @@ data class DownloadItem(
     val updatedAt: String = "",
 )
 
+/** One of 番茄's 自定义书源 (#1652); one not [readable] only finds books. */
+@Serializable
+data class FanqieSource(val id: String, val name: String = "", val baseUrl: String = "", val enabled: Boolean = false, val readable: Boolean = false)
+
+/** What each `/api/v1/fanqie/sources` call answers: the sources as they are then, and how many an import [added]. */
+@Serializable
+data class FanqieSources(val sources: List<FanqieSource> = emptyList(), val added: Int = 0)
+
+@Serializable
+internal data class FanqieSourceImport(val text: String)
+
+@Serializable
+internal data class FanqieSourceUpdate(val enabled: Boolean)
+
+/** A comic's chapter, which the reader opens and no player (#1652). */
+val DownloadItem.isComic: Boolean get() = mediaType == "comic"
+
+/** What one download of a title is counted in. */
+val DownloadItem.unit: String get() = if (isComic) "话" else "集"
+
 /** The seconds left out at either end of each episode of the MyTV title [id] (#1542). */
 @Serializable
 data class TvSkipRule(val id: String, val introSec: Int = 0, val outroSec: Int = 0)

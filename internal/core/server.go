@@ -150,6 +150,10 @@ func (c *Core) routes() http.Handler {
 	mode("POST /api/v1/modes/{mode}/comic/prompts/{id}", c.comicRespondPrompt)
 	mode("POST /api/v1/fanqie/progress", c.fqProgress)
 	h("POST /api/v1/fanqie/books", c.fqImportBook) // takes the lock itself, once the file is in
+	mode("GET /api/v1/fanqie/sources", c.fqSources)
+	mode("POST /api/v1/fanqie/sources", c.fqImportSources)
+	mode("PUT /api/v1/fanqie/sources/{id}", c.fqUpdateSource)
+	mode("DELETE /api/v1/fanqie/sources/{id}", c.fqDeleteSource)
 	mode("GET /api/v1/fanqie/audio/tones", c.fqAudioTones)
 	mode("GET /api/v1/fanqie/audio/play", c.fqAudioPlay)
 	mode("POST /api/v1/fanqie/audio/stream", c.fqAudioStream)
