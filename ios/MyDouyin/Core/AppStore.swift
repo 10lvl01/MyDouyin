@@ -1689,15 +1689,25 @@ final class AppStore {
     func removeHistory(_ card: MediaCard) {
         watchHistory.removeAll { $0.id == card.id && $0.source == card.source }
         NotificationCenter.default.post(name: .myDouyinLibraryDidChange, object: self)
-        guard let coreClient else { return }
-        let source = card.source
+        guard coreClient != nil else { return }
         Task { [weak self] in
             do {
-                try await coreClient.deleteHistory(source: source, id: card.id)
+                try await self?.deleteHistory(card)
+                if card.source == .hongguo { self?.notifyHongguoTrackChanged() }
             } catch {
                 await self?.refreshHistory()
             }
         }
+    }
+
+    /// Deletes the card's record from the core, or the record of each season a 红果 card folds.
+    func deleteHistory(_ card: MediaCard) async throws {
+        let seasons = HongguoSeasonGrouper.trackedSeasons(from: card).map(\.id)
+        for id in seasons.isEmpty ? [card.id] : seasons {
+            try await client().deleteHistory(source: card.source, id: id)
+            watchHistory.removeAll { $0.id == id && $0.source == card.source }
+        }
+        NotificationCenter.default.post(name: .myDouyinLibraryDidChange, object: self)
     }
 
     func toggleCollection(_ card: MediaCard) -> Bool {
@@ -1971,6 +1981,7 @@ final class AppStore {
         await refreshCompanion()
         await reloadPlugins()
         await refreshHistory()
+        notifyHongguoTrackChanged()
         return result
     }
 

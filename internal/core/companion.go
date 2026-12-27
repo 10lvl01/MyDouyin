@@ -26,7 +26,6 @@ import (
 	"douyin/internal/davsync"
 	"douyin/internal/dy"
 	"douyin/internal/fq"
-	"douyin/internal/hub"
 	"douyin/internal/live"
 	"douyin/internal/plugin"
 	"douyin/internal/tvbox"
@@ -170,14 +169,13 @@ func (s *companionState) historyChanged() {
 
 // syncHistory sends the TV's timeline and records the desktop's merged one:
 // both sides keep each item's latest play (hub.Log.Record is LWW by
-// WatchedAt), so repeating a sync changes nothing.
+// WatchedAt) and drop what either deleted, so repeating a sync changes nothing.
 func (s *companionState) syncHistory(ctx context.Context) (int, error) {
-	merged, err := s.client.SyncHistory(ctx, s.c.env.hub.Recent(0))
+	merged, err := s.client.SyncHistory(ctx, companion.HistoryOf(s.c.env.hub))
 	if err != nil {
 		return 0, err
 	}
-	items := slices.DeleteFunc(merged, func(it hub.Item) bool { return it.WatchedAt.IsZero() })
-	s.c.env.hub.RecordBatch(items)
+	merged.MergeInto(s.c.env.hub)
 	s.c.profileMu.RLock()
 	if l := s.c.lazyModeOf(ModeHongguo); l != nil {
 		if h, ok := l.loaded().(*hongguoMode); ok {
@@ -185,7 +183,7 @@ func (s *companionState) syncHistory(ctx context.Context) (int, error) {
 		}
 	}
 	s.c.profileMu.RUnlock()
-	return len(merged), nil
+	return len(merged.Items), nil
 }
 
 // offloadClient is the companion client as the modes' offloader.

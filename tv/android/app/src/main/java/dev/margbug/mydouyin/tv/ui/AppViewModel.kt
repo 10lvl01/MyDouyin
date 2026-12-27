@@ -5926,6 +5926,10 @@ class AppViewModel internal constructor(
         }
     }
 
+    /** Whether [feedKey] shows 红果's 最近观看, whose cards 从历史记录移除 deletes. */
+    internal fun isHongguoRecent(feedKey: String?): Boolean =
+        feedKey == feedKey(Mode.HONGGUO, "track") && feeds[feedKey]?.filter?.get("track") == "recent"
+
     fun deleteHistory(card: MediaCard) = deleteHistory(listOf(card))
 
     /**

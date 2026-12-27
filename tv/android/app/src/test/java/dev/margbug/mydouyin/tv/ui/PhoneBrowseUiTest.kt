@@ -265,6 +265,29 @@ class PhoneBrowseUiTest {
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     @Test fun tvMenuRemovesOnlyTheSelectedRecentBook() = removeRecentBook(tv = true)
 
+    /** #1679: 红果's 最近观看 deletes a record from the phone's long-press sheet, as the TV's menu does. */
+    @Test fun longPressDeletesADramaFromHongguoRecent() {
+        val dramas = listOf(MediaCard(Mode.HONGGUO, "1", "春风"), MediaCard(Mode.HONGGUO, "2", "夏雨"))
+        core.route = { req, _ ->
+            when (req.requestUrl!!.encodedPath) {
+                "/api/v1/modes/hongguo/channels" -> PhoneTestCore.json("""{"channels":[{"id":"track","title":"追剧","kind":"grid"}]}""")
+                "/api/v1/modes/hongguo/feed" -> PhoneTestCore.json(CoreJson.encodeToString(FeedPage(items = dramas)))
+                else -> null
+            }
+        }
+        val vm = core.readyVm(Mode.HONGGUO)
+        val key = vm.feedKey(Mode.HONGGUO, "track")
+        compose.setContent { CompositionLocalProvider(LocalIsTv provides false) { AppRoot(vm) } }
+        core.await { vm.feeds[key]?.load is Load.Ready }
+        compose.runMain { vm.setFilter("track", "recent") }
+        core.await { vm.isHongguoRecent(key) && vm.feeds[key]?.load is Load.Ready }
+        compose.onNodeWithText("春风").performTouchInput { longClick() }
+        compose.onNodeWithText("从历史记录移除").performClick()
+        core.await { vm.feeds[key]?.load?.valueOrNull?.items == dramas.drop(1) }
+        val sent = core.requests.single { it.first.method == "DELETE" }.first.requestUrl!!
+        assertEquals("hongguo" to "1", sent.queryParameter("source") to sent.queryParameter("id"))
+    }
+
     private fun removeRecentBook(tv: Boolean) {
         val books = listOf(MediaCard(Mode.FANQIE, "1", "春风"), MediaCard(Mode.FANQIE, "2", "夏雨"))
         core.route = { req, _ ->

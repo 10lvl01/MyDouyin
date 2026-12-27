@@ -121,9 +121,9 @@ func newHongguoMode(e *env) (adapter, error) {
 
 // takeSyncedHistory moves each drama on to where the desktop's record on
 // the shared timeline has it, so a 历史 card plays from where it says
-// (#1156).
+// (#1156), and takes out of 最近观看 what the desktop deleted (#1679).
 func (h *hongguoMode) takeSyncedHistory() {
-	if h.hist.MergeSynced(h.e.hub.Recent(0)) > 0 {
+	if h.hist.MergeSynced(h.e.hub.Recent(0), h.e.hub.Forgotten()) > 0 {
 		_ = h.hist.Flush()
 	}
 }

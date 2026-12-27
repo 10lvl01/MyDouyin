@@ -1325,6 +1325,8 @@ func (c *Core) deleteHistory(r *http.Request) (any, error) {
 	default:
 		key := hub.Item{Source: hub.Source(src), ID: id}.Key()
 		c.hidden.hide(key)
+		c.env.hub.Forget(hub.Source(src), id)
+		c.comp.historyChanged()
 		if m, ok := c.parseMode(src); ok {
 			var a adapter
 			if l := c.lazyModeOf(m); l != nil {

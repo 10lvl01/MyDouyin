@@ -3002,6 +3002,21 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         }
     }
 
+    /// Takes a drama out of 红果's 最近观看 (#1679).
+    private func deleteHongguoRecord(_ card: MediaCard, from key: FeedKey) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                try await store.deleteHistory(card)
+                feedStates[key]?.items.removeAll { $0.id == card.id }
+                reloadFeedContent(scrollToTop: false)
+                ToastPresenter.show("已删除「\(card.title)」的观看记录", in: self)
+            } catch {
+                ToastPresenter.show("删除观看记录失败：\(PlaybackEngine.message(for: error))", in: self)
+            }
+        }
+    }
+
     private func deleteHongguoReservation(_ card: MediaCard) {
         let online = card.extra["reservationOnline"]?.boolValue == true
         let itemId = card.extra["subscribeItemId"]?.stringValue ?? card.id
@@ -3709,6 +3724,15 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
                     image: UIImage(systemName: "trash"), attributes: .destructive
                 ) { [weak self] _ in
                     self?.removeFanqieRecent(card, from: key)
+                })
+            }
+            if let key = self.currentFeedKey, Self.isHongguoTrack(key), key.filter["track"] == "recent" {
+                let seasons = HongguoSeasonGrouper.trackedSeasons(from: card).count
+                children.append(UIAction(
+                    title: seasons > 1 ? "删除观看记录（共 \(seasons) 季）" : "删除观看记录",
+                    image: UIImage(systemName: "trash"), attributes: .destructive
+                ) { [weak self] _ in
+                    self?.deleteHongguoRecord(card, from: key)
                 })
             }
             if card.source == .hongguo, card.extra["isReservation"]?.boolValue == true {
