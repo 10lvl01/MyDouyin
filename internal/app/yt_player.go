@@ -1212,9 +1212,9 @@ func (a *app) ytSABRSource(svc yt.Service, ws *yt.WatchSession, vFmt, aFmt *yt.F
 			}
 			return a.ytWeb.SolveN(sctx, svc, jsURL, origN)
 		},
-		OnReload: func(rctx context.Context, _ string) (media.SABRReloadResult, error) {
+		OnReload: func(rctx context.Context, rejected bool) (media.SABRReloadResult, error) {
 			old := current()
-			nws, rerr := yt.Renew(rctx, svc, old)
+			nws, rerr := yt.Renew(rctx, svc, old, rejected)
 			if rerr != nil {
 				return media.SABRReloadResult{}, rerr
 			}
