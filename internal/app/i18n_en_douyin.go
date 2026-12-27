@@ -18,6 +18,8 @@ var enTextDouyin = map[string]string{
 	"再播一遍实况":          "Replay Live Photo",
 	"实况 · 再播一遍":       "Live Photo · Replay",
 	"实况":              "Live Photo",
+	"私密":              "Private",
+	"私密 · %s":         "Private · %s",
 	"上一张":             "Previous",
 	"下一张":             "Next",
 	"图片进度":            "Image progress",
