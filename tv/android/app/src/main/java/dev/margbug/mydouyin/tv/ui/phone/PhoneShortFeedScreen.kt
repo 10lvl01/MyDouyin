@@ -104,6 +104,7 @@ import dev.margbug.mydouyin.tv.core.episodeIndex
 import dev.margbug.mydouyin.tv.core.isDouyinShortVideo
 import dev.margbug.mydouyin.tv.core.isDynamicPostCard
 import dev.margbug.mydouyin.tv.core.isUserCard
+import dev.margbug.mydouyin.tv.core.photoCount
 import dev.margbug.mydouyin.tv.image.downloadCover
 import dev.margbug.mydouyin.tv.player.AudioLaneKind
 import dev.margbug.mydouyin.tv.player.DanmakuLayer
@@ -166,7 +167,6 @@ import okhttp3.WebSocketListener
 import kotlin.math.abs
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 
 /** The video's own pieces, which stay in PlayerScreens: the stage (surface, cover, danmaku, captions) and the wheel. */
 internal class ShortStageSlots(
@@ -359,7 +359,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
     // One picture has nowhere to turn: sideways swipes stay the feed's.
     val turning = slides?.takeIf { it.pager.pageCount > 1 }
     // Nor do they leave a post whose pictures are still to come.
-    val picturesComing = turning == null && photoCount(card) > 1
+    val picturesComing = turning == null && (card?.photoCount ?: 0) > 1
     val canShowProgress = session != null && !live && slides == null
     var seekRevision by remember(session?.sessionId) { mutableIntStateOf(0) }
     val (positionMs, durationMs) = rememberShortProgress(pb, session?.sessionId, seekRevision)
@@ -977,9 +977,6 @@ internal fun canOpenCreatorPage(session: PlaySession?, card: MediaCard?): Boolea
         (session?.authorId?.ifEmpty { null } ?: card?.creatorAuthorId.orEmpty()).isNotEmpty() &&
         (session?.authorToken?.ifEmpty { null } ?: card?.authorToken.orEmpty()).isNotEmpty()
 
-/** How many pictures the 图文 post [card] has, 0 for anything else: known before its session comes. */
-private fun photoCount(card: MediaCard?): Int = (card?.extra?.get("photoCount") as? JsonPrimitive)?.intOrNull ?: 0
-
 @Composable
 private fun ShortBottomChrome(
     vm: AppViewModel,
@@ -1105,7 +1102,7 @@ private fun ShortBottomChrome(
                 onCollect = vm::collectFromPlayer,
                 onEpisodes = { host.openDrawer(ShortDrawerTab.EPISODES) },
                 onShare = host.openOptions,
-                onListen = if (slides == null && photoCount(card) == 0 && card != null && listenTitleFor(card) != null) vm::startFeedListening else null,
+                onListen = if (slides == null && card != null && card.photoCount == 0 && listenTitleFor(card) != null) vm::startFeedListening else null,
                 // The rail is the side of the picture: a hold on it, on a button or between them, is 2× too (#1070).
                 modifier = Modifier.padding(bottom = 8.dp).testTag(SHORT_RAIL_TAG).alpha(look.railAlpha).holdOverButtons(
                     enabled = !session.isLive,

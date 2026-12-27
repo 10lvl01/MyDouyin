@@ -1108,6 +1108,14 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                     add {
                         SettingsSwitchRow(
                             PhoneIcons.SkipForward,
+                            stringResource(R.string.dy_skip_photos),
+                            s.douyinFilter.skipPhotos,
+                            subtitle = stringResource(R.string.dy_skip_photos_hint),
+                        ) { on -> set { it.copy(douyinFilter = it.douyinFilter.copy(skipPhotos = on)) } }
+                    }
+                    add {
+                        SettingsSwitchRow(
+                            PhoneIcons.SkipForward,
                             stringResource(R.string.dy_skip_ads),
                             s.skipAds,
                             subtitle = stringResource(R.string.dy_skip_ads_hint),

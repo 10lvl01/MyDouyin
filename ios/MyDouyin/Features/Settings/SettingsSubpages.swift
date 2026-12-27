@@ -1125,14 +1125,15 @@ final class AccountAndProxyViewController: UIViewController {
         present(sheet, animated: true)
     }
 
-    /// 跳过广告带货's switches: how far it goes shows while it is on.
+    /// 过滤图文, then 跳过广告带货's switches: how far it goes shows while it is on.
     private var adRows: [(title: String, rule: WritableKeyPath<DouyinAdRules, Bool>)] {
         let on = [
+            (bilingual("过滤图文", en: "Skip photo posts"), \DouyinAdRules.skipsPhotos),
             (bilingual("跳过广告带货", en: "Skip ads and shopping"), \DouyinAdRules.skips),
             (bilingual("增强过滤", en: "Enhanced ad filter"), \DouyinAdRules.enhanced),
             (bilingual("精选页也跳过广告带货", en: "Skip ads in 精选 too"), \DouyinAdRules.inPicks),
         ]
-        return store.settings.douyinAds.skips ? on : Array(on.prefix(1))
+        return store.settings.douyinAds.skips ? on : Array(on.prefix(2))
     }
 
     private func adRow(at indexPath: IndexPath) -> (title: String, rule: WritableKeyPath<DouyinAdRules, Bool>)? {

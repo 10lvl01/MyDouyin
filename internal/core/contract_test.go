@@ -59,6 +59,7 @@ func contractFixtures() map[string]any {
 	settings.DouyinFilter.Commerce, settings.DouyinFilter.AdsInPicks = true, true
 	settings.DouyinFilter.BlockedAuthors = []dy.BlockedAuthor{{SecUID: "sec-ad", UID: "9", Name: "官方号"}}
 	settings.DouyinFilter.Keywords = []string{"广告"}
+	settings.DouyinFilter.SkipPhotos = true
 	settings.HideDouyinHot = true
 	settings.HideTVBoxDisk = true
 	settings.HiddenModes = []Mode{ModeTikTok}

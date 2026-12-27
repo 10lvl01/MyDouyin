@@ -1601,7 +1601,8 @@
       ],
       "keywords": [
         "广告"
-      ]
+      ],
+      "skipPhotos": true
     },
     "hideDouyinHot": true,
     "hideTvboxDisk": true,

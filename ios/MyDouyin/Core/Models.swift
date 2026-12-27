@@ -878,6 +878,8 @@ struct DouyinAdRules: Hashable, Sendable {
     var enhanced = false
     var inPicks = false
     var keywords: [String] = []
+    /// 过滤图文 (#1681).
+    var skipsPhotos = false
 
     /// Adds what was typed, one word or several with commas between them, as the core's CleanKeywords does.
     mutating func addKeywords(_ typed: String) {
@@ -893,6 +895,7 @@ struct DouyinAdRules: Hashable, Sendable {
         if keywords.contains(where: { card.title.range(of: $0, options: .caseInsensitive) != nil || card.author.range(of: $0, options: .caseInsensitive) != nil }) {
             return true
         }
+        if skipsPhotos, channelId != "picks", card.isPhotoPost { return true }
         guard skips, inPicks || channelId != "picks" else { return false }
         return card.extra["ad"]?.boolValue == true || enhanced && card.extra["commerce"]?.boolValue == true
     }

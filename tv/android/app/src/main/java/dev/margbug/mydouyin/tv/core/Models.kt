@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /** One JSON configuration for every boundary with the Go core (verified by ContractJsonTest). */
@@ -1377,6 +1378,9 @@ enum class TapToPause(val label: String) {
     @SerialName("single") SINGLE("单击暂停"),
 }
 
+/** How many pictures a 图文 post has, 0 for anything else: known before its session comes. */
+val MediaCard.photoCount: Int get() = (extra["photoCount"] as? JsonPrimitive)?.intOrNull ?: 0
+
 /**
  * What Douyin 推荐 and App 推荐 leave out, as the desktop's rules of the same names do (#1373): 已屏蔽作者's videos,
  * those with one of [keywords], and how far [TvSettings.skipAds] goes.
@@ -1390,8 +1394,10 @@ data class DouyinFilter(
     val adsInPicks: Boolean = false,
     /** 屏蔽关键词 (#1479), in 精选 as well. The core splits what was typed at its commas. */
     val keywords: List<String> = emptyList(),
+    /** 过滤图文 (#1681). */
+    val skipPhotos: Boolean = false,
 ) {
-    fun rejects(card: MediaCard) = hasKeyword(card) ||
+    fun rejects(card: MediaCard) = hasKeyword(card) || skipPhotos && card.source == Mode.DOUYIN && card.photoCount > 0 ||
         card.source == Mode.DOUYIN && card.authorId.isNotEmpty() && blockedAuthors.any { it.secUid == card.authorId }
 
     /** One of [keywords] is in the caption, its #话题 included, or in the author's name. */

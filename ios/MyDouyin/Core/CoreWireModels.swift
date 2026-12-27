@@ -1150,6 +1150,8 @@ struct CoreDouyinFilter: Codable, Sendable, Hashable, WireDefaultable {
     @Lenient var adsInPicks: Bool = false
     /// 屏蔽关键词 (#1479), in 精选 as well.
     @Lenient var keywords: [String] = []
+    /// 过滤图文 (#1681).
+    @Lenient var skipPhotos: Bool = false
 }
 
 struct CoreBlockedAuthor: Codable, Sendable, Hashable {
