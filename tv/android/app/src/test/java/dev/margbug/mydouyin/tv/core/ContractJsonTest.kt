@@ -490,6 +490,7 @@ class ContractJsonTest {
         val core = fixtures["settings"]!!.jsonObject
         val s = CoreJson.decodeFromString(TvSettings.serializer(), core.toString())
         assertEquals(listOf("剧透"), s.danmakuBlock)
+        assertTrue(s.danmakuBelowHeader)
         assertEquals(VideoScaleMode.FIT_CENTER, s.shortVideoScale)
         assertEquals(Mode.TVBOX, s.defaultMode)
         assertFalse(s.tvboxUseProxy)

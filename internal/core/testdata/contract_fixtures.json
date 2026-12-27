@@ -1609,6 +1609,7 @@
     "tapToPause": "single",
     "doubleTapLike": false,
     "doubleTapSeek": false,
+    "danmakuBelowHeader": true,
     "backgroundPlayback": true,
     "incognito": true,
     "incognitoSources": {

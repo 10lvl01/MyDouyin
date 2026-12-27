@@ -295,7 +295,8 @@ private val EmbeddedHeaderHeight = 60.dp
 
 /**
  * The embedded feed's stage: the cover until the first frame, then the shared player's surface, and
- * the video's danmaku below the shell's header (#1008), or from the top in landscape without one (#1458).
+ * the video's danmaku from the top of the screen, behind the shell's header, or below it with 弹幕位置 so set
+ * (#1639) where there is one (#1458).
  */
 @Composable
 private fun embeddedStageSlots(vm: AppViewModel): ShortStageSlots = remember(vm) {
@@ -306,11 +307,11 @@ private fun embeddedStageSlots(vm: AppViewModel): ShortStageSlots = remember(vm)
                 val sized = layout.stageSize?.let { Modifier.padding(top = layout.topPadding).size(it) } ?: Modifier.fillMaxSize()
                 TouchPlayerSurface(pb, sized, layout.mode)
                 if (!pb.renderedFirstFrame && coverUrl.isNotBlank()) Cover(coverUrl, sized, contentScale = layout.coverScale)
-                val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val headerHidden = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE && vm.cleanScreenChromeHidden
                 DanmakuLayer(
                     pb, vm.settings, pb.session?.isLive == true,
                     Modifier.align(Alignment.TopCenter)
-                        .touchDanmakuArea(header = if (landscape && vm.cleanScreenChromeHidden) 0.dp else EmbeddedHeaderHeight),
+                        .touchDanmakuArea(header = if (vm.settings.danmakuBelowHeader && !headerHidden) EmbeddedHeaderHeight else 0.dp),
                 )
                 // The hold for 2× shows its badge here too, under the shell's header (#1070).
                 if (pb.boosted) {

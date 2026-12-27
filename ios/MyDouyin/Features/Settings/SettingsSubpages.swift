@@ -29,6 +29,7 @@ final class DanmakuSubtitleSettingsViewController: UIViewController {
         case fontScale
         case opacity
         case area
+        case position
     }
 
     private enum SubtitleRow: Int, CaseIterable {
@@ -144,6 +145,29 @@ final class DanmakuSubtitleSettingsViewController: UIViewController {
                 self?.store.settings.danmakuArea = option.value
             })
         }
+        present(sheet, from: indexPath)
+    }
+
+    private static func positionLabel(belowHeader: Bool) -> String { belowHeader ? "顶栏下方" : "顶部" }
+
+    /// 弹幕位置 (#1639).
+    private func presentPositionPicker(from indexPath: IndexPath) {
+        let sheet = UIAlertController(
+            title: "弹幕位置",
+            message: "推荐等带顶栏的滑动页，弹幕从屏幕顶部还是顶栏下方开始；全屏播放始终从顶部开始",
+            preferredStyle: .actionSheet
+        )
+        for below in [false, true] {
+            let label = Self.positionLabel(belowHeader: below)
+            let title = store.settings.danmakuBelowHeader == below ? "\(label) ✓" : label
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                self?.store.settings.danmakuBelowHeader = below
+            })
+        }
+        present(sheet, from: indexPath)
+    }
+
+    private func present(_ sheet: UIAlertController, from indexPath: IndexPath) {
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
         if let popover = sheet.popoverPresentationController {
             if let cell = tableView.cellForRow(at: indexPath) {
@@ -203,6 +227,7 @@ extension DanmakuSubtitleSettingsViewController: UITableViewDataSource, UITableV
                         IndexPath(row: DanmakuRow.fontScale.rawValue, section: Section.danmaku.rawValue),
                         IndexPath(row: DanmakuRow.opacity.rawValue, section: Section.danmaku.rawValue),
                         IndexPath(row: DanmakuRow.area.rawValue, section: Section.danmaku.rawValue),
+                        IndexPath(row: DanmakuRow.position.rawValue, section: Section.danmaku.rawValue),
                     ]
                     self.tableView.reloadRows(at: dependent, with: .none)
                 }
@@ -277,6 +302,18 @@ extension DanmakuSubtitleSettingsViewController: UITableViewDataSource, UITableV
                     isDimmed: !s.danmakuEnabled
                 )
                 return cell
+
+            case .position:
+                let cell = tableView.dequeueReusableCell(withIdentifier: SettingsValueCell.reuseId, for: indexPath) as! SettingsValueCell
+                cell.configure(
+                    symbol: "arrow.up.to.line",
+                    badgeColor: SettingsPalette.cobalt,
+                    title: "弹幕位置",
+                    value: Self.positionLabel(belowHeader: s.danmakuBelowHeader),
+                    showsDisclosure: true,
+                    isDimmed: !s.danmakuEnabled
+                )
+                return cell
             }
 
         case .subtitle:
@@ -344,10 +381,11 @@ extension DanmakuSubtitleSettingsViewController: UITableViewDataSource, UITableV
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        if indexPath.section == Section.danmaku.rawValue,
-           indexPath.row == DanmakuRow.area.rawValue,
-           store.settings.danmakuEnabled {
-            presentAreaPicker(from: indexPath)
+        guard indexPath.section == Section.danmaku.rawValue, store.settings.danmakuEnabled else { return }
+        switch DanmakuRow(rawValue: indexPath.row) {
+        case .area: presentAreaPicker(from: indexPath)
+        case .position: presentPositionPicker(from: indexPath)
+        default: break
         }
     }
 }

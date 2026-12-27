@@ -1442,6 +1442,8 @@ data class TvSettings(
     val danmakuArea: Float = 0.35f,
     /** Most rows danmaku use inside [danmakuArea]; 0 fills the area (#748). */
     val danmakuLines: Int = 0,
+    /** The danmaku of a phone's 推荐 start under its top tabs rather than at the top of the screen, behind them (#1639). */
+    val danmakuBelowHeader: Boolean = false,
     val danmakuBlock: List<String> = emptyList(),
     @SerialName("subtitles") val subtitlesEnabled: Boolean = true,
     @SerialName("subtitleBilingual") val subtitlesBilingual: Boolean = true,

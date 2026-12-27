@@ -678,7 +678,8 @@ final class ShortFeedViewController: UIViewController {
                 bottom: next.bottom,
                 leading: next.leading,
                 trailing: next.trailing,
-                embedded: embedded
+                embedded: embedded,
+                danmakuBelowHeader: store.settings.danmakuBelowHeader
             )
         }
     }
@@ -1919,6 +1920,7 @@ final class ShortFeedViewController: UIViewController {
         updatePoolViewportOrientation()
         pool.applySettings()
         danmakuEngine.applySettings()
+        applyLayoutInsetsToVisibleCells(force: true)
         for case let cell as ShortFeedCell in collectionView.visibleCells {
             cell.setDanmakuEnabled(store.settings.danmakuEnabled)
             cell.hidesCaption = store.settings.hidesShortCaption
@@ -2300,7 +2302,8 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
             bottom: resolvedBottomInset,
             leading: view.safeAreaInsets.left,
             trailing: view.safeAreaInsets.right,
-            embedded: embedded
+            embedded: embedded,
+            danmakuBelowHeader: store.settings.danmakuBelowHeader
         )
 
         let actions = actionsById[card.id]
@@ -4045,9 +4048,10 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     // MARK: - Dynamic Insets
 
-    func updateOverlayInsets(top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat, embedded: Bool) {
+    func updateOverlayInsets(top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat, embedded: Bool, danmakuBelowHeader: Bool) {
         let safeTop = top > 0 ? top : 44
-        danmakuTopConstraint.constant = safeTop + 56
+        // At the top as 精选's player has them, or under the tabs over an embedded feed (#1639).
+        danmakuTopConstraint.constant = safeTop + (embedded && danmakuBelowHeader ? 56 : 6)
         scrubberBottomConstraint.constant = -max(bottom + 4, 12)
         scrubberLeadingConstraint.constant = leading + 14
         scrubberTrailingConstraint.constant = -(trailing + 14)

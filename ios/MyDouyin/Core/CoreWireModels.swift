@@ -1182,6 +1182,7 @@ struct CoreSettings: Codable, Sendable, Hashable {
     @Lenient var danmakuSize: Double = 1
     @Lenient var danmakuOpacity: Double = 0.85
     @Lenient var danmakuArea: Double = 0.35
+    @Lenient var danmakuBelowHeader: Bool = false
     @Lenient var danmakuBlock: [String] = []
     @Lenient var subtitles: Bool = true
     @Lenient var subtitleBilingual: Bool = true

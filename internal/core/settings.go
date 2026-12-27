@@ -139,6 +139,9 @@ type Settings struct {
 	// seek 10 s. Off, the sides tap like the middle, so a pause tap is never
 	// taken for a seek (#1231).
 	DoubleTapSeek bool `json:"doubleTapSeek"`
+	// DanmakuBelowHeader starts the danmaku of a phone's 推荐 under its top tabs
+	// rather than at the top of the screen, behind them (#1639).
+	DanmakuBelowHeader bool `json:"danmakuBelowHeader"`
 	// BackgroundPlayback keeps a phone video's sound playing after the app
 	// leaves the screen, with a media notification.
 	BackgroundPlayback bool `json:"backgroundPlayback"`

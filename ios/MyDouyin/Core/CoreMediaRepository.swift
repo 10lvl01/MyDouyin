@@ -1182,6 +1182,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         app.danmakuFontScale = Float(core.danmakuSize)
         app.danmakuOpacity = Float(core.danmakuOpacity)
         app.danmakuArea = Float(core.danmakuArea)
+        app.danmakuBelowHeader = core.danmakuBelowHeader
         app.subtitlesEnabled = core.subtitles
         app.subtitlesBilingual = core.subtitleBilingual
         app.subtitleFontScale = Float(core.subtitleSize)
@@ -1227,6 +1228,7 @@ final class CoreMediaRepository: AsyncMediaRepository {
         core.danmakuSize = keep(base.danmakuSize, app.danmakuFontScale)
         core.danmakuOpacity = keep(base.danmakuOpacity, app.danmakuOpacity)
         core.danmakuArea = keep(base.danmakuArea, app.danmakuArea)
+        core.danmakuBelowHeader = app.danmakuBelowHeader
         core.subtitles = app.subtitlesEnabled
         core.subtitleBilingual = app.subtitlesBilingual
         core.subtitleSize = keep(base.subtitleSize, app.subtitleFontScale)
