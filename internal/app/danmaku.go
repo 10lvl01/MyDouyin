@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"math"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -2052,6 +2053,9 @@ func (a *app) shortMode() appMode { return onOff(a.mode == modeTikTok, modeTikTo
 // paints up to a frame's length after that (9 ms measured at 144 Hz), so a
 // clock read in fly, set back by late, places each frame's comments at the
 // frame's own time and they move evenly, not by how late their layer painted.
+// On Windows late is 0: a frame paints just after the refresh it waited for,
+// but its time is when the frame before asked for it. Placed by that, comments
+// took the step of a skipped refresh one frame late (#1661).
 // During a pending seek, fly skips layout because the player clock can still
 // report the old position and fill the lanes that the seek just reset.
 func (a *app) danmakuLayer(c *ui.Context, key string, moving bool, fly func(w, h float32, late time.Duration, pt dmPointer) ([]dmFlying, time.Duration)) {
@@ -2066,7 +2070,9 @@ func (a *app) danmakuLayer(c *ui.Context, key string, moving bool, fly func(w, h
 		var late time.Duration
 		var pt dmPointer
 		if moving {
-			late = a.clockNow().Sub(p.Now())
+			if runtime.GOOS != "windows" {
+				late = a.clockNow().Sub(p.Now())
+			}
 			pt.x, pt.y, pt.over = canvas.PointerPosition()
 		}
 		a.dmSprites.layerNow = p.Now()
