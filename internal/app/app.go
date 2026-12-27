@@ -1123,11 +1123,12 @@ type app struct {
 	fqPageWidth          int    // default 760 (520..1200)
 	comicWheelZoom       bool   // 漫画滚轮缩放 (#1361)
 	comicWebtoonWidthPct int    // 条漫阅读宽度百分比 (35..100, default 65) (#1300)
-	fqPaperTheme         string // "", "follow", "paper", "sepia", "green", "night"
+	fqPaperTheme         string // one of fqPaperThemes
 	fqReaderFont         string
 	fqPageAnimation      string
 	fqPageMode           string // "", "scroll", "paged", "double"
 	fqSpineStyle         string
+	fqBookPaper          bool // 书页质感
 	fqTapTurn            string // "", "off", "lr", "lcr"
 	fqCacheLimitMB       int    // default 100 (0..2048); paired with fqCacheLimitSet
 	fqCacheLimitSet      bool   // true once explicitly configured (keeps 0 distinct from default)

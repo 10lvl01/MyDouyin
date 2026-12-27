@@ -277,11 +277,12 @@ type settings struct {
 	FQPageWidth          int    `json:"fqPageWidth,omitempty"`
 	ComicWheelZoom       bool   `json:"comicWheelZoom,omitempty"`       // 漫画滚轮缩放 (#1361)
 	ComicWebtoonWidthPct int    `json:"comicWebtoonWidthPct,omitempty"` // 条漫阅读宽度百分比 (35..100); 0 for default 65 (#1300)
-	FQPaperTheme         string `json:"fqPaperTheme,omitempty"`         // "", "follow", "paper", "sepia", "green", "night"
+	FQPaperTheme         string `json:"fqPaperTheme,omitempty"`         // one of fqPaperThemes
 	FQReaderFont         string `json:"fqReaderFont,omitempty"`
 	FQPageAnimation      string `json:"fqPageAnimation,omitempty"`
 	FQPageMode           string `json:"fqPageMode,omitempty"`
 	FQSpineStyle         string `json:"fqSpineStyle,omitempty"`
+	FQBookPaper          bool   `json:"fqBookPaper,omitempty"`
 	FQTapTurn            string `json:"fqTapTurn,omitempty"`
 	FQCommentsLayout     string `json:"fqCommentsLayout,omitempty"` // "", "modal", "docked"
 	FQParaBubbles        *bool  `json:"fqParaBubbles,omitempty"`    // nil or true shows inline paragraph comment bubbles
@@ -603,6 +604,7 @@ func (s settings) equal(other settings) bool {
 		s.FQReaderFont == other.FQReaderFont && s.FQPageAnimation == other.FQPageAnimation &&
 		normalizeFQPageMode(s.FQPageMode) == normalizeFQPageMode(other.FQPageMode) &&
 		normalizeFQSpineStyle(s.FQSpineStyle) == normalizeFQSpineStyle(other.FQSpineStyle) &&
+		s.FQBookPaper == other.FQBookPaper &&
 		normalizeFQTapTurn(s.FQTapTurn) == normalizeFQTapTurn(other.FQTapTurn) &&
 		normalizeFQCommentsLayout(s.FQCommentsLayout) == normalizeFQCommentsLayout(other.FQCommentsLayout) &&
 		eqBoolPtr(s.FQParaBubbles, other.FQParaBubbles, true) &&
@@ -1256,6 +1258,7 @@ func (a *app) applySettings(s settings, load bool, file string) {
 	a.fqPageAnimation = fqChoiceValue(fqPageAnimations, s.FQPageAnimation)
 	a.fqPageMode = normalizeFQPageMode(s.FQPageMode)
 	a.fqSpineStyle = normalizeFQSpineStyle(s.FQSpineStyle)
+	a.fqBookPaper = s.FQBookPaper
 	a.fqTapTurn = normalizeFQTapTurn(s.FQTapTurn)
 	a.settingsSave.fqCommentsLayout = normalizeFQCommentsLayout(s.FQCommentsLayout)
 	a.settingsSave.fqParaBubblesOff = s.FQParaBubbles != nil && !*s.FQParaBubbles
@@ -1595,6 +1598,7 @@ func (a *app) current() settings {
 		FQPageAnimation:        a.fqPageAnimation,
 		FQPageMode:             onOff(fqMode == fqDefaultPageMode, "", fqMode),
 		FQSpineStyle:           onOff(fqSpineStyle == fqDefaultSpineStyle, "", fqSpineStyle),
+		FQBookPaper:            a.fqBookPaper,
 		FQTapTurn:              onOff(fqTapTurn == fqDefaultTapTurn, "", fqTapTurn),
 		FQCommentsLayout:       onOff(fqCommentsLayout == fqDefaultCommentsLayout, "", fqCommentsLayout),
 		FQParaBubbles:          fqParaBubbles,
