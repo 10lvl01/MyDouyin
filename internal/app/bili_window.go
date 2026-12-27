@@ -262,9 +262,12 @@ func (a *app) biliVolumeFor(bp *biliPlayer) (float64, bool) {
 func (a *app) biliSetVolumeFor(bp *biliPlayer, v float64, muted bool) {
 	if bp != nil && bp.owner != nil {
 		bp.owner.setVolume(v, muted)
+		if !muted {
+			a.rememberPlatformVolume(platformVolumeKeyForMode(modeBili), bp.owner.volume)
+		}
 		return
 	}
-	a.setVolume(v, muted)
+	a.setVolumeManually(v, muted)
 }
 
 func (a *app) biliSpeedFor(bp *biliPlayer) float64 {
@@ -547,7 +550,7 @@ func (a *app) biliNewWindow() *biliWindow {
 	bw := &biliWindow{
 		id:     b.nextWinID,
 		app:    a,
-		volume: a.volume,
+		volume: a.initialPlatformVolume(modeBili, a.volume),
 		muted:  a.muted,
 		speed:  sp,
 	}
@@ -785,6 +788,7 @@ func (bw *biliWindow) nudgeVolume(delta float64) {
 		base = 0
 	}
 	bw.setVolume(base+delta, false)
+	bw.app.rememberPlatformVolume(platformVolumeKeyForMode(modeBili), bw.volume)
 	bw.indicator = bw.app.volumeIndicator(bw.volume)
 }
 

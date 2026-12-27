@@ -776,13 +776,7 @@ func (a *app) liveSetCellVolume(l *liveApp, slotIdx int, volume float64) {
 // Grid slots remember their own levels. New detached windows share the
 // last detached level (-1), but each open window still adjusts independently.
 func (a *app) liveInitialVolume(idx int) float64 {
-	if a.startupVolPct > 0 {
-		return float64(a.startupVolPct) / 100
-	}
-	if v, ok := a.liveVolumes[idx]; ok {
-		return max(0, min(liveMaxVolume, v))
-	}
-	return 1
+	return a.liveInitialVolumeForPlatform(idx, "")
 }
 
 func (a *app) liveSetVolumeForCell(cell *liveCell, volume float64) {
@@ -791,6 +785,7 @@ func (a *app) liveSetVolumeForCell(cell *liveCell, volume float64) {
 		a.liveVolumes = make(map[int]float64)
 	}
 	a.liveVolumes[cell.idx] = cell.volume
+	a.rememberPlatformVolume(string(cell.platform), cell.volume)
 	if cell.owner != nil {
 		if cell.volume > 0 {
 			cell.muted = false
@@ -1042,6 +1037,9 @@ func (a *app) liveOpenBroadcastForCell(cell *liveCell, room liveChanDrag) {
 
 	cell.channelID = channelID
 	cell.platform = platform
+	if !sameRoom {
+		cell.volume = a.liveInitialVolumeForPlatform(cell.idx, platform)
+	}
 	cell.roomID = strings.TrimSpace(roomID)
 	cell.videoID = room.VideoID
 	cell.realRoomID = ""

@@ -5218,7 +5218,7 @@ func (a *app) speakerButton(c *ui.Context) ui.Element {
 			if a.volume == 0 {
 				a.volume = 0.5
 			}
-			a.setVolume(a.volume, false)
+			a.setVolumeManually(a.volume, false)
 		} else {
 			a.setVolume(a.volume, true)
 		}
@@ -5233,7 +5233,7 @@ func (a *app) volumeButton(c *ui.Context) {
 	a.volumeMenu(c, "volume-menu", b, &a.volumeOpen, a.nudgeVolume, func() {
 		if v, ok := a.volumeControl(c, "volume", "音量大小", a.loudness(), &a.bar().held); ok {
 			a.unmuteShownVideo() // #980
-			a.setVolume(v, false)
+			a.setVolumeManually(v, false)
 		}
 	})
 }

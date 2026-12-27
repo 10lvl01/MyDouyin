@@ -1995,7 +1995,7 @@ func (a *app) ytControlsBar(c *ui.Context, yp *ytPlayer, at, dur time.Duration, 
 			vol := iconButton(c.Key("yt-vol-btn"), volIcon, 17, white, "音量").HandleInput(a.volumeWheel(a.nudgeVolume))
 			a.volumeMenu(c, "yt-vol-menu", vol, &yp.volumeOpen, a.nudgeVolume, func() {
 				if v, ok := a.volumeControl(c, "yt-volume", "音量大小", a.loudness(), &a.bar().held); ok {
-					a.setVolume(v, false)
+					a.setVolumeManually(v, false)
 				}
 				m := iconButton(c.Key("yt-mute"), onOff(a.muted, iconMuted, iconVolume), 15, vid.text, onOff(a.muted, "取消静音", "静音")).AlignSelf(ui.Center)
 				if m.Clicked() {

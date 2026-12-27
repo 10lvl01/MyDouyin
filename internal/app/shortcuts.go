@@ -1938,7 +1938,7 @@ func (a *app) nudgeVolume(d float64) {
 	if a.muted {
 		base = 0
 	}
-	a.setVolume(base+d, false)
+	a.setVolumeManually(base+d, false)
 	a.indicator = a.volumeIndicator(a.volume)
 }
 
