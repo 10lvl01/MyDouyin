@@ -42,7 +42,7 @@ import org.robolectric.shadows.ShadowLooper
 
 /**
  * #896: Hongguo's 推荐 feed (iOS `.dramaRecommend`) swipes from drama to drama with the slide, every drama
- * having many episodes; its 选集 opens the drama on its own (iOS `.dramaBinge`), where swipes step the
+ * having many episodes; its bar's 选集(n) opens the drama on its own (iOS `.dramaBinge`), where swipes step the
  * episodes, and back lands on the feed at the same drama.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -192,7 +192,7 @@ class HongguoRecommendFeed896Test {
         assertEquals(Player.REPEAT_MODE_ONE, vm.playback.player?.repeatMode)
         autoplay(vm, true)
 
-        compose.onNodeWithText("选集 · 全3集").performClick()
+        compose.onNodeWithText("选集(3)").performClick()
         core.await { vm.remote is RemoteState.ShortFeed }
         assertEquals("the drama keeps playing as it opens on its own", playing, vm.playback.session?.sessionId)
         assertEquals(Player.REPEAT_MODE_OFF, vm.playback.player?.repeatMode)

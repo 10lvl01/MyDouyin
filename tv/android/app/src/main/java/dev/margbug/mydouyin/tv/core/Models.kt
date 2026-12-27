@@ -91,7 +91,7 @@ class Mode private constructor(
 
         val TVBOX: Mode = builtin("tvbox", "MyTV", "影视", 0xFF7C5CFF, false, R.drawable.mode_tvbox)
         val BILI: Mode = builtin("bili", "MyBili", "哔哩哔哩", 0xFFFB7299, false, R.drawable.mode_bili)
-        val HONGGUO: Mode = builtin("hongguo", "MyHongguo", "红果短剧", 0xFFFF4D3D, true, R.drawable.mode_hongguo)
+        val HONGGUO: Mode = builtin("hongguo", "MyHongguo", "红果", 0xFFFF4D3D, true, R.drawable.mode_hongguo)
         val RENREN: Mode = builtin("renren", "MyRenren", "人人视频", 0xFF0A84FF, false, R.drawable.mode_renren)
         val YOUTUBE: Mode = builtin("youtube", "MyYouTube", "YouTube", 0xFFFF0033, false, R.drawable.mode_youtube)
         val DOUYIN: Mode = builtin("douyin", "MyDouyin", "抖音", 0xFFFE2C55, true, R.drawable.mode_douyin)

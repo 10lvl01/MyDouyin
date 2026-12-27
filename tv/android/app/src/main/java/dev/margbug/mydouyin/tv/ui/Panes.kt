@@ -1494,7 +1494,7 @@ private fun LazyListScope.platformAccountSettingsItems(
         }
     }
     if (Mode.HONGGUO !in hidden) {
-        item { SettingsHeader("红果短剧") }
+        item { SettingsHeader("红果") }
         item {
             val label = if (s.hongguoResolution == 0) "自动" else "${s.hongguoResolution}p"
             SettingRow("红果偏好分辨率", label) {

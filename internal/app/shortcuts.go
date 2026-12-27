@@ -309,7 +309,7 @@ var keyActions = [actCount]keyAction{
 	actQuickBili:     {"quickBili", scopeWindow, "快速打开 B 站", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeBili) }},
 	actQuickYouTube:  {"quickYouTube", scopeWindow, "快速打开 YouTube", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeYouTube) }},
 	actQuickTikTok:   {"quickTikTok", scopeWindow, "快速打开 TikTok", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTikTok) }},
-	actQuickHongguo:  {"quickHongguo", scopeWindow, "快速打开红果短剧", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHongguo) }},
+	actQuickHongguo:  {"quickHongguo", scopeWindow, "快速打开红果", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeHongguo) }},
 	actQuickLive:     {"quickLive", scopeWindow, "快速打开聚合直播", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeLive) }},
 	actQuickTV:       {"quickTV", scopeWindow, "快速打开影视 / MyTV", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeTVBox) }},
 	actQuickFanqie:   {"quickFanqie", scopeWindow, "快速打开番茄小说", nil, func(a *app, _ *slot) { quickOpenModeFn(a, modeFanqie) }},
@@ -405,7 +405,7 @@ var keyActions = [actCount]keyAction{
 	actBrowserReload:    {"browserReload", scopeBrowser, "刷新当前标签页", []keyCombo{{ui.Cmd, ui.KeyR}}, nil},
 	// #1254: former hardcoded windowKeys, now individually customizable and clearable.
 	actModeGroup1:     {"modeGroup1", scopeNormal, "切换分组 1（短视频）", []keyCombo{{ui.Cmd, ui.Key1}}, nil},
-	actModeGroup2:     {"modeGroup2", scopeNormal, "切换分组 2（红果短剧）", []keyCombo{{ui.Cmd, ui.Key2}}, nil},
+	actModeGroup2:     {"modeGroup2", scopeNormal, "切换分组 2（红果）", []keyCombo{{ui.Cmd, ui.Key2}}, nil},
 	actModeGroup3:     {"modeGroup3", scopeNormal, "切换分组 3（视频社区）", []keyCombo{{ui.Cmd, ui.Key3}}, nil},
 	actModeGroup4:     {"modeGroup4", scopeNormal, "切换分组 4（影视剧集）", []keyCombo{{ui.Cmd, ui.Key4}}, nil},
 	actModeGroup5:     {"modeGroup5", scopeNormal, "切换分组 5（聚合直播）", []keyCombo{{ui.Cmd, ui.Key5}}, nil},
@@ -500,7 +500,7 @@ var keyGroups = []struct {
 	}, []keyActionID{actBrowserMode, actBrowserNewTab, actBrowserCloseTab, actBrowserReopenTab, actBrowserOmnibox, actBrowserSwitcher, actBrowserSidebar, actBrowserNextTab, actBrowserPrevTab, actBrowserReload}},
 	{"抖音 / TikTok", []fixedKey{{refreshKeyName, "刷新推荐、精选、关注、直播等当前列表"}}, []keyActionID{actLike, actComments, actCommentFind, actCollect, actAuthor, actFollow, actLater, actDownload, actAutoNext, actDanmaku, actNotInterested, actRecommend}},
 	{"本地视频", nil, []keyActionID{actLocalCategory, actLocalTrash}},
-	{"红果短剧", nil, []keyActionID{actHGComments, actHGNextDrama, actHGFavorite, actHGEpisodes, actHGSeason, actHGDownload}},
+	{"红果", nil, []keyActionID{actHGComments, actHGNextDrama, actHGFavorite, actHGEpisodes, actHGSeason, actHGDownload}},
 	{"哔哩哔哩", []fixedKey{{"F5", "刷新首页、动态等当前列表或搜索结果"}}, []keyActionID{
 		actBiliDrawer, actBiliFullscreen, actBiliTheater,
 		actBiliLike, actBiliTriple, actBiliCoin, actBiliFav,

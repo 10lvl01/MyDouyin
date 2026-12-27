@@ -165,7 +165,8 @@ fun AppRoot(vm: AppViewModel, onExit: () -> Unit = vm::exitForSleep) {
                     CoreUi.Ready -> ReadyRoot(vm)
                 }
                 vm.tvboxQr?.let { TvboxQrOverlay(it, Modifier.align(Alignment.Center)) }
-                val overDock = compactTouch && vm.remote is RemoteState.Browse && !(vm.immersiveBrowseChrome && vm.page == Page.FEED)
+                // The dock stays under the swipe feeds too, so a toast clears it there as anywhere.
+                val overDock = compactTouch && vm.remote is RemoteState.Browse
                 ToastHost(
                     vm.streamSwitch ?: vm.toast,
                     Modifier.align(Alignment.BottomCenter).then(if (isTv) Modifier else Modifier.safeDrawingPadding()),
