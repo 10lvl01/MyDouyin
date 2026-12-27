@@ -635,6 +635,17 @@ func (a *app) view(c *ui.Context) {
 	if a.gesture.held {
 		c.OnShortcut(0, ui.KeyEscape, a.gesture.cancel)
 	}
+	if a.liveFullscreenCompose {
+		c.OnShortcut(0, ui.KeyEscape, a.closeLiveFullscreenCompose)
+	} else if a.videoFull() && a.liveChat != nil && !textFocused {
+		if s := a.shownVideo(); s != nil && s.v.Live != nil {
+			c.OnShortcut(0, ui.KeyEnter, func() {
+				if !c.ShortcutRepeated() {
+					a.toggleLiveFullscreenCompose(c)
+				}
+			})
+		}
+	}
 	c.OnShortcut(0, ui.KeyEscape, a.escape)
 	// Before the player's ?, which it takes while 界面快捷键提示 are on (#1004).
 	a.keyHintKeys(c, modalOpen || textFocused)
@@ -2667,6 +2678,9 @@ func (a *app) stage(c *ui.Context, p *page) {
 			return
 		}
 		s := p.list[p.idx]
+		if a.liveFullscreenCompose && (!a.videoFull() || s.v.Live == nil || a.liveChat == nil) {
+			a.closeLiveFullscreenCompose()
+		}
 		bounds := box.Bounds()
 		if bounds.W > 0 && bounds.H > 0 {
 			a.pictureBounds = bounds
@@ -2687,7 +2701,7 @@ func (a *app) stage(c *ui.Context, p *page) {
 		}
 		overBar := over && bounds.H > 0 && py >= bounds.H-barH-6
 		overOverlay := over && !a.clear && a.stageHUD.overlayHovered
-		pinned := (!a.clear && (a.keepOverlay || s.descOpen)) || a.paused || a.dragging || a.listen || a.pipOn ||
+		pinned := (!a.clear && (a.keepOverlay || s.descOpen)) || a.paused || a.dragging || a.listen || a.pipOn || a.liveFullscreenCompose ||
 			a.qualityOpen || a.speedOpen || a.volumeOpen || a.dmSettingsOpen || a.subtitleOpen || a.chaptersOpen || a.scaleOpen || a.barMoreOpen || a.moreOpen || a.shareOpen ||
 			a.collectFolders != nil && a.collectFolders.open || a.lv.catOpen ||
 			c.Focused(a.dmBox) || a.theater && c.Focused(a.searchBox) || overBar || overOverlay
@@ -2876,6 +2890,9 @@ func (a *app) stage(c *ui.Context, p *page) {
 				a.controls(c, s, at, bounds.W, alpha, wantControls, controls)
 			}
 		})
+		if a.liveFullscreenCompose {
+			a.liveFullscreenCommentInput(c, bounds.W, barH)
+		}
 		a.stageHUD.overlayHovered = overlayHovered
 		if overOverlay && !overlayHovered {
 			c.After(controlsHideAfter)
@@ -3478,6 +3495,9 @@ func (a *app) controls(c *ui.Context, s *slot, at time.Duration, w, alpha float3
 			groups[1] = group("danmaku-group").Children(func() {
 				if live {
 					if chat := a.liveChat; chat != nil {
+						if a.videoFull() && chip(c.Key("live-comment"), "发弹幕", a.liveFullscreenCompose).Clicked() {
+							a.toggleLiveFullscreenCompose(c)
+						}
 						if chip(c.Key("live-danmaku"), "弹幕", a.dmShows(a.shortMode())).Clicked() {
 							a.toggleStageDanmaku(a.shortMode())
 							s.clearDanmaku()
