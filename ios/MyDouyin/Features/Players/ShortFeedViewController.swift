@@ -2238,6 +2238,9 @@ final class ShortFeedViewController: UIViewController {
             onSeasonsLoaded: { [weak self] in self?.updateBingeSeasons($0) },
             onSelectSeasonEpisode: onPick
         )
+        if !store.usesMockData && card.source.supportsEpisodeDownloads && !card.isLive {
+            sheetVC.downloadStore = store
+        }
         if let sheet = sheetVC.sheetPresentationController {
             sheet.applyCompatCustomDetent(identifier: "dramaEpisodeSheet", fraction: 0.68)
             sheet.prefersGrabberVisible = false
@@ -5507,7 +5510,11 @@ final class DramaEpisodeSheetController: UIViewController {
     private let card: MediaCard
     private let initialDetail: MediaDetailData
     private var displayedCard: MediaCard
-    private var allEpisodes: [EpisodeItem]
+    var downloadStore: AppStore?
+    private let downloadButton = UIButton(type: .system)
+    private var allEpisodes: [EpisodeItem] {
+        didSet { downloadButton.isHidden = downloadStore == nil || allEpisodes.count <= 1 }
+    }
     private let currentEpisodeIndex: Int
     private let accent: UIColor
     private let interfaceStyle: UIUserInterfaceStyle
@@ -5771,7 +5778,20 @@ final class DramaEpisodeSheetController: UIViewController {
 
         view.addSubview(titleLabel)
         view.addSubview(countLabel)
-        view.addSubview(sortButton)
+        downloadButton.setTitle("多选下载", for: .normal)
+        downloadButton.titleLabel?.font = .systemFont(ofSize: 13)
+        downloadButton.isHidden = downloadStore == nil || allEpisodes.count <= 1 || initialDetail.routes.isEmpty
+        downloadButton.addAction(UIAction { [weak self] _ in
+            guard let self, let store = self.downloadStore else { return }
+            let route = self.loadedSeasonDetails[self.displayedCard.id]?.routes.first { $0.episodes == self.allEpisodes }
+            EpisodeBatchDownloadSheetController(
+                card: self.displayedCard, store: store, routeId: route?.id ?? "", episodes: self.allEpisodes
+            ).show(from: self)
+        }, for: .touchUpInside)
+        let actions = UIStackView(arrangedSubviews: [downloadButton, sortButton])
+        actions.spacing = 6
+        actions.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(actions)
         view.addSubview(closeButton)
 
         NSLayoutConstraint.activate([
@@ -5780,15 +5800,15 @@ final class DramaEpisodeSheetController: UIViewController {
 
             countLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
             countLabel.firstBaselineAnchor.constraint(equalTo: titleLabel.firstBaselineAnchor),
-            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: sortButton.leadingAnchor, constant: -8),
+            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -8),
 
             closeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
             closeButton.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
             closeButton.widthAnchor.constraint(equalToConstant: 28),
             closeButton.heightAnchor.constraint(equalToConstant: 28),
 
-            sortButton.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
-            sortButton.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+            actions.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -8),
+            actions.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
         ])
     }
 

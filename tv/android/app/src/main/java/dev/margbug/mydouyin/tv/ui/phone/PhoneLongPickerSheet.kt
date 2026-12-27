@@ -120,7 +120,7 @@ internal fun PhoneLongPickerSheet(vm: AppViewModel, session: PlaySession, initia
     val route = session.routes.firstOrNull { it.active }
     val routeId = route?.id ?: vm.playback.request?.routeId.orEmpty()
     val episodes = route?.episodes.orEmpty().ifEmpty { session.episodes }
-    val canBatch = session.source.supportsBatchDownload() && !session.isLive && session.sessionId.isNotEmpty() && episodes.size > 1
+    val canBatch = vm.supportsBatchDownload(session.source) && !session.isLive && session.sessionId.isNotEmpty() && episodes.size > 1
     var batchOpen by remember(session.sessionId, routeId) { mutableStateOf(false) }
     if (batchOpen && canBatch) {
         val request = episodeDownloadRequest(session, null, null).copy(

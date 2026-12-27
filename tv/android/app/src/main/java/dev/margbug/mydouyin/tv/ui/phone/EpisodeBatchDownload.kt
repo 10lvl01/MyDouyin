@@ -78,8 +78,6 @@ internal class EpisodeBatch(
     val onDownload: (List<Episode>) -> Unit,
 )
 
-internal fun Mode.supportsBatchDownload() = this == Mode.TVBOX || this == Mode.HONGGUO
-
 @Composable
 internal fun episodeBatch(store: DownloadsStore, request: DownloadRequest): EpisodeBatch {
     LaunchedEffect(store, request.source, request.id) { store.refresh() }

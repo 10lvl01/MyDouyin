@@ -275,6 +275,7 @@ final class MediaDetailViewController: UIViewController {
     private let episodesCountLabel = UILabel()
     private let refreshCatalogButton = UIButton(type: .system)
     private let orderToggleButton = UIButton(type: .system)
+    private let batchDownloadButton = UIButton(type: .system)
     private var catalogRefreshControl: UIRefreshControl?
     private let rangeScrollView = UIScrollView()
     private let rangeStack = UIStackView()
@@ -1274,12 +1275,29 @@ final class MediaDetailViewController: UIViewController {
         orderToggleButton.configuration = orderConfig
         orderToggleButton.addTarget(self, action: #selector(didTapOrderToggle), for: .touchUpInside)
 
+        var batchConfig = UIButton.Configuration.plain()
+        batchConfig.image = UIImage(
+            systemName: "square.and.arrow.down",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium)
+        )
+        batchConfig.imagePadding = 4
+        batchConfig.baseForegroundColor = UIColor(white: 1.0, alpha: 0.60)
+        batchConfig.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 0)
+        batchConfig.attributedTitle = AttributedString(
+            "多选下载",
+            attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 13, weight: .regular)])
+        )
+        batchDownloadButton.configuration = batchConfig
+        batchDownloadButton.accessibilityLabel = "多选下载"
+        batchDownloadButton.addTarget(self, action: #selector(didTapBatchDownload), for: .touchUpInside)
+
         headerRow.addArrangedSubview(episodesTitleLabel)
         headerRow.addArrangedSubview(episodesCountLabel)
         headerRow.addArrangedSubview(UIView())
         if card.source == .fanqie {
             headerRow.addArrangedSubview(refreshCatalogButton)
         }
+        headerRow.addArrangedSubview(batchDownloadButton)
         headerRow.addArrangedSubview(orderToggleButton)
 
         rangeScrollView.showsHorizontalScrollIndicator = false
@@ -2047,6 +2065,7 @@ final class MediaDetailViewController: UIViewController {
 
         episodesTitleLabel.text = isBookshelfMode ? "目录" : "选集"
         episodesCountLabel.text = "全 \(episodes.count) \(episodeUnit)"
+        batchDownloadButton.isHidden = !canDownload || isPost || !card.source.supportsEpisodeDownloads || activeSeason?.isUpcoming == true || episodes.count <= 1
 
         var orderConfig = orderToggleButton.configuration
         orderConfig?.attributedTitle = AttributedString(
@@ -2578,6 +2597,12 @@ final class MediaDetailViewController: UIViewController {
         isReversedOrder.toggle()
         selectedRangeIndex = 0
         rebuildEpisodes()
+    }
+
+    @objc private func didTapBatchDownload() {
+        EpisodeBatchDownloadSheetController(
+            card: activeSeasonCard, store: store, routeId: currentRoute?.id ?? "", episodes: activeSeasonEpisodes
+        ).show(from: self)
     }
 
     @objc private func didTapRange(_ sender: UIButton) {

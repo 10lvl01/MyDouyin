@@ -5774,6 +5774,12 @@ final class LongPlayerViewController: UIViewController {
                 self?.playEpisode(epIdx)
             }
         )
+        if !isLiveMode, offlineDownload == nil, !store.usesMockData, card.source.supportsEpisodeDownloads, currentEpisodes.count > 1 {
+            let routeId = session?.routes.first(where: \.active)?.id ?? routeOptions.enumerated().first { $0.offset == selectedRouteIndex }?.element.id ?? ""
+            sheetVC.batchDownload = EpisodeBatchDownloadSheetController(
+                card: card, store: store, routeId: routeId, quality: qualities.first(where: \.active)?.id ?? "", episodes: currentEpisodes
+            )
+        }
         if let sheet = sheetVC.sheetPresentationController {
             sheet.applyCompatCustomDetent(identifier: "longPlayerPicker", fraction: 0.65)
             sheet.prefersGrabberVisible = false
@@ -6362,6 +6368,8 @@ final class LongPlayerPickerSheetController: UIViewController {
     private var selectedEpisodeIndex: Int
     private let accent: UIColor
     private let interfaceStyle: UIUserInterfaceStyle
+    var batchDownload: EpisodeBatchDownloadSheetController?
+    private let batchButton = UIButton(type: .system)
     private weak var currentEpisodeButton: UIButton?
     /// The sheet settles on its height while it comes up, so the playing episode is centred until it has.
     private var hasAppeared = false
@@ -6453,6 +6461,13 @@ final class LongPlayerPickerSheetController: UIViewController {
         view.addSubview(headerHairline)
 
         segmented.translatesAutoresizingMaskIntoConstraints = false
+        batchButton.setTitle("多选下载", for: .normal)
+        batchButton.translatesAutoresizingMaskIntoConstraints = false
+        batchButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.batchDownload?.show(from: self)
+        }, for: .touchUpInside)
+        view.addSubview(batchButton)
         segmented.isHidden = episodes.count <= 1
         segmented.addTarget(self, action: #selector(didChangeSegment), for: .valueChanged)
         view.addSubview(segmented)
@@ -6469,7 +6484,9 @@ final class LongPlayerPickerSheetController: UIViewController {
         NSLayoutConstraint.activate([
             headerTitleLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
             headerTitleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
-            headerTitleLabel.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -12),
+            headerTitleLabel.trailingAnchor.constraint(lessThanOrEqualTo: batchButton.leadingAnchor, constant: -8),
+            batchButton.trailingAnchor.constraint(equalTo: closeButton.leadingAnchor, constant: -12),
+            batchButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
 
             closeButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
             closeButton.centerYAnchor.constraint(equalTo: headerTitleLabel.centerYAnchor),
@@ -6505,6 +6522,7 @@ final class LongPlayerPickerSheetController: UIViewController {
 
     private func rebuild() {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        batchButton.isHidden = batchDownload == nil || segmented.selectedSegmentIndex != 1
         if segmented.selectedSegmentIndex == 0 {
             let qTitle = UILabel()
             qTitle.text = "清晰度"

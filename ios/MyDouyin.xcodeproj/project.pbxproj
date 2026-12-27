@@ -15,6 +15,7 @@
 		0D1D5AAC1C5DC884DEB5B30C /* MediaDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E93A335161075E76A9AA8B4 /* MediaDetailViewController.swift */; };
 		186D404F3CC3C2AD9139A3C0 /* FanqieRefreshParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9AA13946CEF1E2F111DBD73 /* FanqieRefreshParityTests.swift */; };
 		1D220FBC54F3CFF6616C829A /* CoreEventStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8072097D5DDD0120FDD6FC48 /* CoreEventStream.swift */; };
+		1E8A7B9C4D5E6F708192A3B4 /* EpisodeBatchDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A8B9C0D1E2F304152637485 /* EpisodeBatchDownload.swift */; };
 		1DD91C8C929ED39DC29949A9 /* MixEpisodesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE828A75BDAC5BF6F067DECB /* MixEpisodesViewController.swift */; };
 		1EDE070CB32857E79DEEFC70 /* SettingsSubpages.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A13861A76AA35A5D92B84C /* SettingsSubpages.swift */; };
 		1F4AE3D5E65D908919F2ADE7 /* ImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB47796B0E12CFECD26C8B8 /* ImagePipeline.swift */; };
@@ -158,6 +159,7 @@
 		2CC89A4EEBFD8A37743A3F10 /* CompanionViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionViewController.swift; sourceTree = "<group>"; };
 		2E1E377EE982CC8753BE5F21 /* SearchAIAnswerCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchAIAnswerCell.swift; sourceTree = "<group>"; };
 		2E93A335161075E76A9AA8B4 /* MediaDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaDetailViewController.swift; sourceTree = "<group>"; };
+		2A8B9C0D1E2F304152637485 /* EpisodeBatchDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EpisodeBatchDownload.swift; sourceTree = "<group>"; };
 		2FCCDFAE86781592262D5BC6 /* StartupAndHongguoPillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupAndHongguoPillTests.swift; sourceTree = "<group>"; };
 		3093BCD141465863B7F2812F /* AppPlatformChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPlatformChrome.swift; sourceTree = "<group>"; };
 		30EC0C57243C53ABD899B1CA /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -365,6 +367,7 @@
 				988204B46600FDD004D832B7 /* CoreClient.swift */,
 				8072097D5DDD0120FDD6FC48 /* CoreEventStream.swift */,
 				40CC06D683B1DCE5C14F7A0A /* CoreMediaRepository.swift */,
+				2A8B9C0D1E2F304152637485 /* EpisodeBatchDownload.swift */,
 				3C4EA6BF6CCDB39260580CE0 /* CoreRuntime.swift */,
 				F9D745D8A9919115B6D0887C /* CoreWireModels.swift */,
 				9AB47796B0E12CFECD26C8B8 /* ImagePipeline.swift */,
@@ -741,6 +744,7 @@
 				436840611A5FBA2F5269793C /* CoreMediaRepository.swift in Sources */,
 				B550BE3B6AFE6C66BCE9D043 /* CoreRuntime.swift in Sources */,
 				3249E555F0E0AE9D7CA79A05 /* CoreWireModels.swift in Sources */,
+				1E8A7B9C4D5E6F708192A3B4 /* EpisodeBatchDownload.swift in Sources */,
 				BF79B05DE3DCA1314D5B99BD /* CreatorProfileViewController.swift in Sources */,
 				E50563BE3C3C204330B8FDEF /* DanmakuEngine.swift in Sources */,
 				B882CC4B13C624E0963EDB4E /* DouyinDMViewControllers.swift in Sources */,

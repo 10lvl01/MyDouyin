@@ -3153,6 +3153,8 @@ class AppViewModel internal constructor(
     private fun opensAtSeriesResume(card: MediaCard): Boolean = card.episode == 0 &&
         (card.totalEpisodes > 1 || (card.totalEpisodes == 0 && isPluginSource(card.source)))
 
+    internal fun supportsBatchDownload(source: Mode) = source == Mode.TVBOX || source == Mode.HONGGUO || isPluginSource(source)
+
     private fun isPluginSource(source: Mode) = source == Mode.DONGPIAN || modeInfo(source).isPlugin
 
     /** A series card that names no episode resumes where the core's detail says it was left (iOS `startEpisodeIndex == nil`). */
