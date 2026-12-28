@@ -951,6 +951,8 @@ struct AppSettings: Hashable, Sendable {
     var shortVideoScale: VideoScaleOption = .fitCenter
     /// The swipe feed leaves out the author, date and title, its right rail staying (#1673). Kept by the app, not the core.
     var hidesShortCaption: Bool = false
+    /// 红果隐藏进度条: no progress bar over a drama but while it is paused (#1711). Kept by the app, not the core.
+    var hidesHongguoProgress: Bool = false
     /// 左滑进入作者主页 over 抖音's videos; off, sideways drags there scrub (#1689). Kept by the app, not the core.
     var leftSwipeOpensAuthor: Bool = true
     var defaultMode: ModeID = .douyin

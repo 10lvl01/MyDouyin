@@ -854,6 +854,7 @@ final class AppStore {
         static let defaultQuality = "MyDouyin.local.defaultQuality"
         static let douyinOrient = "MyDouyin.local.douyinOrient"
         static let hidesShortCaption = "MyDouyin.local.hidesShortCaption"
+        static let hidesHongguoProgress = "MyDouyin.local.hidesHongguoProgress"
         static let leftSwipeOpensAuthor = "MyDouyin.local.leftSwipeOpensAuthor"
         static let douyinTabOrder = "MyDouyin.local.douyinTabOrder"
         static let hidesDouyinInbox = "MyDouyin.local.hidesDouyinInbox"
@@ -889,6 +890,7 @@ final class AppStore {
             settings.douyinOrient = value
         }
         settings.hidesShortCaption = defaults.bool(forKey: LocalSettingsKey.hidesShortCaption)
+        settings.hidesHongguoProgress = defaults.bool(forKey: LocalSettingsKey.hidesHongguoProgress)
         settings.leftSwipeOpensAuthor = defaults.object(forKey: LocalSettingsKey.leftSwipeOpensAuthor) as? Bool ?? true
         settings.douyinTabOrder = defaults.stringArray(forKey: LocalSettingsKey.douyinTabOrder) ?? []
         settings.hidesDouyinInbox = defaults.bool(forKey: LocalSettingsKey.hidesDouyinInbox)
@@ -909,6 +911,7 @@ final class AppStore {
         defaults.set(settings.defaultQuality.rawValue, forKey: LocalSettingsKey.defaultQuality)
         defaults.set(settings.douyinOrient.rawValue, forKey: LocalSettingsKey.douyinOrient)
         defaults.set(settings.hidesShortCaption, forKey: LocalSettingsKey.hidesShortCaption)
+        defaults.set(settings.hidesHongguoProgress, forKey: LocalSettingsKey.hidesHongguoProgress)
         defaults.set(settings.leftSwipeOpensAuthor, forKey: LocalSettingsKey.leftSwipeOpensAuthor)
         defaults.set(settings.douyinTabOrder, forKey: LocalSettingsKey.douyinTabOrder)
         defaults.set(settings.hidesDouyinInbox, forKey: LocalSettingsKey.hidesDouyinInbox)

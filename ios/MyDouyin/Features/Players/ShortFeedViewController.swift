@@ -2027,6 +2027,7 @@ final class ShortFeedViewController: UIViewController {
         for case let cell as ShortFeedCell in collectionView.visibleCells {
             cell.setDanmakuEnabled(store.settings.danmakuEnabled)
             cell.hidesCaption = store.settings.hidesShortCaption
+            cell.hidesDramaProgress = store.settings.hidesHongguoProgress
             if let index = collectionView.indexPath(for: cell)?.item { fitCover(of: cell, at: index) }
         }
     }
@@ -2087,6 +2088,11 @@ final class ShortFeedViewController: UIViewController {
         if !card.isLive {
             sheet.addAction(UIAlertAction(title: captionToggleTitle, style: .default) { [weak self] _ in
                 self?.store.settings.hidesShortCaption.toggle()
+            })
+        }
+        if card.source == .hongguo {
+            sheet.addAction(UIAlertAction(title: store.settings.hidesHongguoProgress ? "显示进度条" : "隐藏进度条", style: .default) { [weak self] _ in
+                self?.store.settings.hidesHongguoProgress.toggle()
             })
         }
 
@@ -2393,6 +2399,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
             for: indexPath
         ) as! ShortFeedCell
         cell.hidesCaption = store.settings.hidesShortCaption
+        cell.hidesDramaProgress = store.settings.hidesHongguoProgress
 
         let index = indexPath.item
         let page = pages[index]
@@ -2615,6 +2622,9 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         }
         cell.onToggleDramaControls = { [weak self] in
             self?.toggleDramaControlsVisibility(animated: true)
+        }
+        cell.onEnterCleanScreen = { [weak self] in
+            self?.setCleanScreen(true, showToast: true)
         }
         cell.onTapDramaDanmakuSettings = { [weak self] in
             self?.presentDanmakuSettings()
@@ -2963,6 +2973,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     var onTogglePause: ((Bool) -> Void)?
     var onToggleDramaControls: (() -> Void)?
     var onTapDramaDanmakuSettings: (() -> Void)?
+    var onEnterCleanScreen: (() -> Void)?
     var onTapDramaQuality: ((UIView) -> Void)?
     var onTapDramaSpeed: ((UIView) -> Void)?
     var onToggleLike: ((Bool?) -> Void)?
@@ -3082,6 +3093,8 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let dramaQualityButton = UIButton(type: .system)
     private let dramaSpeedButton = UIButton(type: .system)
     private let dramaBarPrimaryButton = UIButton(type: .system)
+    /// 清屏 in one tap in 刷剧; a drama opened alone has it at the top.
+    private let dramaCleanButton = UIButton(type: .system)
 
     // Bottom hairline scrubber + drag-only centered clock pill
     private let scrubberContainer = ShortFeedScrubberContainerView()
@@ -3127,6 +3140,11 @@ private final class ShortFeedCell: UICollectionViewCell {
     private var isLiveRoomMode = false
     private var isDramaMode = false
     private var isControlsHidden = false
+    private var isCleanScreen = false
+    /// 隐藏进度条 for 红果: the bar shows only while paused, to seek with (#1711).
+    var hidesDramaProgress = false {
+        didSet { updateProgressAlpha() }
+    }
     private var isDanmakuOn = true
     private var collectCountBaseText = ""
     private var shareCountBaseText = ""
@@ -3506,6 +3524,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     }
 
     private func setupScrubber() {
+        scrubberContainer.accessibilityIdentifier = "shortFeed.progress"
         scrubberContainer.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(scrubberContainer)
 
@@ -3679,6 +3698,15 @@ private final class ShortFeedCell: UICollectionViewCell {
         )
         dramaBarPrimaryButton.addTarget(self, action: #selector(didTapDramaBarPrimary), for: .touchUpInside)
 
+        configureCompactIconButton(
+            dramaCleanButton,
+            systemName: "eye",
+            size: 13.5,
+            accessibilityId: "shortFeed.dramaClean",
+            accessibilityLabel: "清屏"
+        )
+        dramaCleanButton.addAction(UIAction { [weak self] _ in self?.onEnterCleanScreen?() }, for: .touchUpInside)
+
         let spacer = UIView()
         spacer.isUserInteractionEnabled = false
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -3690,6 +3718,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         dramaControlsStack.spacing = 2
         dramaControlsStack.translatesAutoresizingMaskIntoConstraints = false
         dramaControlsStack.addArrangedSubview(dramaPlayPauseButton)
+        dramaControlsStack.addArrangedSubview(dramaCleanButton)
         dramaControlsStack.addArrangedSubview(spacer)
         dramaControlsStack.addArrangedSubview(dramaDanmakuToggleButton)
         dramaControlsStack.addArrangedSubview(dramaDanmakuSettingsButton)
@@ -3721,6 +3750,8 @@ private final class ShortFeedCell: UICollectionViewCell {
             dramaQualityButton.heightAnchor.constraint(equalToConstant: 36),
             dramaSpeedButton.heightAnchor.constraint(equalToConstant: 36),
             dramaBarPrimaryButton.heightAnchor.constraint(equalToConstant: 36),
+            dramaCleanButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 32),
+            dramaCleanButton.heightAnchor.constraint(equalToConstant: 36),
         ])
     }
 
@@ -4347,7 +4378,6 @@ private final class ShortFeedCell: UICollectionViewCell {
     ) {
         self.isLiveRoomMode = false
         self.isDramaMode = card.source == .hongguo
-        self.isControlsHidden = false
         self.isPaused = isPaused
         self.totalDurationSec = max(card.durationSec, 60)
         self.currentAccent = Theme.accent(for: card.source)
@@ -4438,7 +4468,6 @@ private final class ShortFeedCell: UICollectionViewCell {
     ) {
         self.isLiveRoomMode = false
         self.isDramaMode = true
-        self.isControlsHidden = isControlsHidden
         self.isPaused = isPaused
         self.totalDurationSec = max(card.durationSec, 60)
         self.currentAccent = Theme.accent(for: .hongguo)
@@ -4485,6 +4514,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
         applyDramaSynopsisAndMeta(card: card, leadingMeta: [])
 
+        dramaCleanButton.isHidden = false
         configureDramaBarPrimaryTitle(
             primary: total > 1 ? "选集(\(total))" : "选集",
             secondary: nil
@@ -4492,7 +4522,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
         updatePlaybackTime(elapsed: elapsedSec, duration: totalDurationSec)
         updatePauseVisual(animated: false)
-        setCleanScreen(isCleanScreen || isControlsHidden, animated: false)
+        setCleanScreen(isCleanScreen, controlsHidden: isControlsHidden, animated: false)
         startAmbientMotionIfPlaying()
     }
 
@@ -4513,7 +4543,6 @@ private final class ShortFeedCell: UICollectionViewCell {
     ) {
         self.isLiveRoomMode = false
         self.isDramaMode = true
-        self.isControlsHidden = isControlsHidden
         self.isPaused = isPaused
         self.totalDurationSec = max(episode.durationSec, 60)
         self.currentAccent = Theme.accent(for: card.source)
@@ -4563,6 +4592,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         }
         applyDramaSynopsisAndMeta(card: card, leadingMeta: leadingMeta)
 
+        dramaCleanButton.isHidden = true
         configureDramaBarPrimaryTitle(
             primary: totalEpisodes > 1 ? "选集(\(epNum)/\(totalEpisodes))" : "选集",
             secondary: nil
@@ -4570,7 +4600,7 @@ private final class ShortFeedCell: UICollectionViewCell {
 
         updatePlaybackTime(elapsed: elapsedSec, duration: totalDurationSec)
         updatePauseVisual(animated: false)
-        setCleanScreen(isCleanScreen || isControlsHidden, animated: false)
+        setCleanScreen(isCleanScreen, controlsHidden: isControlsHidden, animated: false)
         startAmbientMotionIfPlaying()
     }
 
@@ -4743,8 +4773,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     }
 
     func setDramaControlsHidden(_ hidden: Bool, animated: Bool) {
-        isControlsHidden = hidden
-        setCleanScreen(hidden, animated: animated)
+        setCleanScreen(false, controlsHidden: hidden, animated: animated)
     }
 
     // MARK: - Live State Updates
@@ -4925,21 +4954,30 @@ private final class ShortFeedCell: UICollectionViewCell {
         liveFollowButton.setTitle(followed ? "已关注" : "关注", for: .normal)
     }
 
-    func setCleanScreen(_ clean: Bool, animated: Bool) {
+    /// 清屏 takes everything off the picture; `controlsHidden`, a tap on a drama, leaves the progress bar faint.
+    func setCleanScreen(_ clean: Bool, controlsHidden: Bool = false, animated: Bool) {
+        isCleanScreen = clean
+        isControlsHidden = controlsHidden
+        let alpha: CGFloat = clean || controlsHidden ? 0 : 1
         let updates = {
-            self.overlayContainer.alpha = clean ? 0 : 1
-            self.subtitleContainer.alpha = clean ? 0 : 1
-            self.scrubberContainer.alpha = clean ? 0.28 : 1
-            self.liveChatStreamView.alpha = clean ? 0 : 1
-            self.liveBottomBar.alpha = clean ? 0 : 1
-            self.liveStreamerPill.alpha = clean ? 0 : 1
-            self.liveViewerPill.alpha = clean ? 0 : 1
+            self.overlayContainer.alpha = alpha
+            self.subtitleContainer.alpha = alpha
+            self.updateProgressAlpha()
+            self.liveChatStreamView.alpha = alpha
+            self.liveBottomBar.alpha = alpha
+            self.liveStreamerPill.alpha = alpha
+            self.liveViewerPill.alpha = alpha
         }
         if animated {
             UIView.animate(withDuration: 0.22, animations: updates)
         } else {
             updates()
         }
+    }
+
+    private func updateProgressAlpha() {
+        let hidden = isCleanScreen || hidesDramaProgress && isDramaMode && !isPaused
+        scrubberContainer.alpha = hidden ? 0 : isControlsHidden ? 0.28 : 1
     }
 
     private func showCaption(_ text: String) {
@@ -4994,6 +5032,7 @@ private final class ShortFeedCell: UICollectionViewCell {
         let apply = {
             self.pauseIndicator.alpha = self.isPaused ? 1 : 0
             self.pauseIndicator.transform = self.isPaused ? .identity : CGAffineTransform(scaleX: 1.22, y: 1.22)
+            self.updateProgressAlpha()
         }
         if animated {
             UIView.animate(withDuration: 0.2, animations: apply)
