@@ -43,6 +43,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         case liveRows(title: String?, items: [MediaCard])
         case bookRows(title: String?, items: [MediaCard])
         case audioRows(title: String?, items: [MediaCard])
+        /// Accounts one follows, a row each (#1693).
+        case accountRows(items: [MediaCard])
         /// A note community's two columns, each card at its cover's own shape.
         case waterfall(title: String?, items: [MediaCard])
         /// A single-column Q&A and article feed (MyZhihu).
@@ -71,6 +73,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             case .liveRows(_, let items): return items.count
             case .bookRows(_, let items): return items.count
             case .audioRows(_, let items): return items.count
+            case .accountRows(let items): return items.count
             case .waterfall(_, let items): return items.count
             case .feedList(let items, _): return items.count
             case .timelineTabs: return 1
@@ -100,7 +103,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                 return ("已挂载片源与网盘", "")
             case .diskRows:
                 return ("网盘", "")
-            case .cinematicHero, .filterBar, .status, .multiLiveCallout, .continueResume, .feedList, .timelineTabs, .timelineList:
+            case .cinematicHero, .filterBar, .status, .multiLiveCallout, .continueResume, .accountRows, .feedList, .timelineTabs, .timelineList:
                 return nil
             }
         }
@@ -117,6 +120,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                  .liveRows(_, let items),
                  .bookRows(_, let items),
                  .audioRows(_, let items),
+                 .accountRows(let items),
                  .waterfall(_, let items),
                  .feedList(let items, _),
                  .timelineList(let items):
@@ -142,6 +146,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
                  .liveRows(_, let items),
                  .bookRows(_, let items),
                  .audioRows(_, let items),
+                 .accountRows(let items),
                  .waterfall(_, let items),
                  .feedList(let items, _),
                  .timelineList(let items):
@@ -1090,6 +1095,7 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
         collectionView.register(XTimelineTabSwitcherCell.self, forCellWithReuseIdentifier: XTimelineTabSwitcherCell.reuseId)
         collectionView.register(XTimelinePostCell.self, forCellWithReuseIdentifier: XTimelinePostCell.reuseId)
         collectionView.register(AudioRowCell.self, forCellWithReuseIdentifier: AudioRowCell.reuseId)
+        collectionView.register(SearchUserRowCell.self, forCellWithReuseIdentifier: SearchUserRowCell.reuseId)
         collectionView.register(HongguoCompactRowCell.self, forCellWithReuseIdentifier: HongguoCompactRowCell.reuseId)
         collectionView.register(LiveRoomRowCell.self, forCellWithReuseIdentifier: LiveRoomRowCell.reuseId)
         collectionView.register(FilterChipBarCell.self, forCellWithReuseIdentifier: FilterChipBarCell.reuseId)
@@ -1435,6 +1441,19 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             if title != nil {
                 layoutSection.boundarySupplementaryItems = [makeSectionHeaderItem()]
             }
+            return layoutSection
+
+        case .accountRows:
+            let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0), heightDimension: .estimated(74))
+            let item = NSCollectionLayoutItem(layoutSize: itemSize)
+            let group = NSCollectionLayoutGroup.horizontal(layoutSize: itemSize, subitems: [item])
+            let layoutSection = NSCollectionLayoutSection(group: group)
+            layoutSection.contentInsets = NSDirectionalEdgeInsets(
+                top: Theme.Space.sm,
+                leading: horizontalInset,
+                bottom: Theme.Space.xxl,
+                trailing: horizontalInset
+            )
             return layoutSection
 
         case .tvboxSources, .diskRows:
@@ -2328,10 +2347,22 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
             }
 
         case .shortVideo:
-            appendHero(limit: 4)
-            appendResume()
+            // 关注 and 我的 are the viewer's own lists: no banner, nor the video last watched, over them (#1692).
+            if !["follow", "following", "mine"].contains(channelId) {
+                appendHero(limit: 4)
+                appendResume()
+            }
             appendShelves()
-            if !items.isEmpty {
+            if channelId == "follow" {
+                let rooms = items.filter(\.isLive)
+                if !rooms.isEmpty {
+                    result.append(.shelf(MediaShelf(id: "live", title: "正在直播", subtitle: "", aspect: .landscape, items: rooms)))
+                    items.removeAll(where: \.isLive)
+                }
+            }
+            if channelId == "mine", items.first?.destination == .creator {
+                result.append(.accountRows(items: items))
+            } else if !items.isEmpty {
                 result.append(.shortGrid(title: channel.title, items: items))
             }
 
@@ -3542,6 +3573,18 @@ extension BrowseViewController: UICollectionViewDataSource, UICollectionViewDele
             cell.configure(with: card, isPlaying: isPlaying) { [weak self] in
                 self?.handleAudioPlayAction(for: card)
             }
+            return cell
+
+        case .accountRows(let items):
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: SearchUserRowCell.reuseId,
+                for: indexPath
+            ) as? SearchUserRowCell else { return UICollectionViewCell() }
+            let card = items[indexPath.item]
+            cell.configure(
+                card: card, followed: true, canFollow: false, isFollowLoading: false, accent: Theme.accent(for: card.source),
+                isFirst: indexPath.item == 0, isLast: indexPath.item == items.count - 1, onToggleFollow: {}
+            )
             return cell
 
         case .tvboxSources(let items):
