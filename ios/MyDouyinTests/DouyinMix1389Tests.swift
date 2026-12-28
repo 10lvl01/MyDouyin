@@ -211,6 +211,22 @@ final class DouyinChannel1418Tests: XCTestCase {
         await waitFor("the creator's page", in: window) { browse.navigationController?.topViewController is CreatorProfileViewController }
     }
 
+    /// #1694: a tap on a room met while swiping 推荐 enters it; a tap on a video still pauses.
+    func testTappingARoomIn推荐EntersIt() async throws {
+        let harness = try DouyinHarness()
+        harness.stubChannels()
+        let browse = open("recommend", harness, items: [Self.liveRoom, Self.work])
+        func feed() -> ShortFeedViewController? { browse.children.compactMap { $0 as? ShortFeedViewController }.first }
+        func stage() -> UICollectionViewCell? { feed()?.view.shown(UICollectionView.self).first?.visibleCells.first }
+        await waitFor("the room in 推荐", in: window) { stage()?.shows("刚子") == true }
+        stage()?.perform(Selector(("handleStageTap:")), with: UITapGestureRecognizer())
+        await waitFor("the room", in: window) { self.room(over: browse)?.currentPageCard?.id == "live:80017709309" }
+        await waitFor("its way out", in: window) {
+            self.room(over: browse)?.view.shown(UIButton.self).contains { $0.accessibilityLabel == "退出直播间" } == true
+        }
+        await waitFor("its stream asked for", in: window) { MockURLProtocol.captured(path: "/api/v1/play").count == 2 }
+    }
+
     func testVideoResumesAfterSwitchingThroughGridAndAnotherVideoChannel() async throws {
         let harness = try DouyinHarness()
         harness.stubChannels()

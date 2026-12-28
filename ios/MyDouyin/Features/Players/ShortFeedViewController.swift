@@ -2673,6 +2673,11 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
                 self.didTapBack()
             }
         }
+        // In a tab the room is a page of the feed; opened alone it has the screen, and a way out (#1694).
+        cell.onEnterLiveRoom = !embedded ? nil : { [weak self] in
+            guard let self else { return }
+            self.router.openShortFeed(items: [card], startIndex: 0, from: self)
+        }
         cell.onTapLiveQuality = { [weak self] anchor in
             self?.presentQualityPicker(from: anchor)
         }
@@ -2972,6 +2977,7 @@ private final class ShortFeedCell: UICollectionViewCell {
     var onToggleListen: (() -> Void)?
     var onToggleDanmaku: (() -> Void)?
     var onLiveClose: (() -> Void)?
+    var onEnterLiveRoom: (() -> Void)?
     var onTapLiveQuality: ((UIView) -> Void)?
     var onScrubStateChanged: ((Bool) -> Void)?
     var onScrubSeek: ((Int, Bool) -> Void)?
@@ -5076,11 +5082,12 @@ private final class ShortFeedCell: UICollectionViewCell {
         }
 
         guard !isLiveRoomMode else {
-            // In live rooms, only track double-tap burst window (never pause live stream on single tap).
+            // A single tap never pauses a live stream: it enters the room, once no second tap makes it a heart burst.
             pendingSingleTapTask = Task { @MainActor [weak self] in
                 try? await Task.sleepCompat(milliseconds: 280)
                 guard !Task.isCancelled, let self else { return }
                 self.pendingSingleTapTask = nil
+                self.onEnterLiveRoom?()
             }
             return
         }
