@@ -82,6 +82,11 @@ func (a *app) applyIncognito() {
 		}
 	}
 	a.hub.SetPause(now)
+	if was.For(hub.Live) != now.For(hub.Live) {
+		for _, w := range a.allWindows() {
+			w.liveReconnectDouyin()
+		}
+	}
 	a.hubRev++
 	a.hubUI.items = a.hub.Visible(a.hubUI.items)
 	a.hubUI.itemsRev++
