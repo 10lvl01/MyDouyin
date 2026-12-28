@@ -80,6 +80,7 @@ import dev.margbug.mydouyin.tv.player.danmakuLinesLabel
 import dev.margbug.mydouyin.tv.ui.AppIcon
 import dev.margbug.mydouyin.tv.ui.AppIconTile
 import dev.margbug.mydouyin.tv.ui.AppViewModel
+import dev.margbug.mydouyin.tv.ui.INBOX_TAB
 import dev.margbug.mydouyin.tv.ui.DOUYIN_FILTERED_RUN_CAP
 import dev.margbug.mydouyin.tv.ui.DouyinRecommendOrient
 import dev.margbug.mydouyin.tv.ui.HongguoStart
@@ -1200,6 +1201,11 @@ internal fun PhoneAccountsProxyPage(vm: AppViewModel, onBack: () -> Unit, openPi
                                 "抖音「${tab.title}」栏目",
                                 tab.id !in s.hiddenDouyinChannels,
                             ) { vm.toggleDouyinChannel(tab.id) }
+                        }
+                    }
+                    add {
+                        SettingsSwitchRow(PhoneIcons.Message, "抖音「私信」栏目", vm.tabShown(Mode.DOUYIN, INBOX_TAB)) {
+                            vm.toggleTab(Mode.DOUYIN, INBOX_TAB)
                         }
                     }
                     if (s.douyinPickTabs.isNotEmpty()) {

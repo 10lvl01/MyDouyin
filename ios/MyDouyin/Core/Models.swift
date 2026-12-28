@@ -996,6 +996,10 @@ struct AppSettings: Hashable, Sendable {
     var skipLiveInShortFeed: Bool = false
     /// 抖音's top tabs left out, by channel ID; one always stays (#1342).
     var hiddenDouyinChannels: [String] = []
+    /// 抖音's top tabs as the user arranged them, 私信 too, and whether 私信 is left out (#1708). Kept by the app,
+    /// not the core, which knows no such tab.
+    var douyinTabOrder: [String] = []
+    var hidesDouyinInbox: Bool = false
     /// Authors 推荐 and App 推荐 leave out (#1373).
     var douyinBlockedAuthors: [CoreBlockedAuthor] = []
     var douyinAds = DouyinAdRules()

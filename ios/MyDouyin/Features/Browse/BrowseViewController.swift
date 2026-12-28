@@ -402,8 +402,6 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     var immersiveChannelBar: UICollectionView { immersiveChannelCollectionView }
     var browseChannelBar: UICollectionView { channelCollectionView }
-    var browseModePillTitle: String? { browseModePill.titleText }
-    var immersiveModePillTitle: String? { immersiveModePill.titleText }
     var isImmersiveChromeVisible: Bool { !immersiveContainerView.isHidden && browseHeaderView.isHidden }
 
     // Horizontal browse channel-switch swipe gestures (disabled on orthogonal shelves)
@@ -2460,31 +2458,28 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     // MARK: - Actions & Observers
 
-    /// The top row's buttons for the shell's layout: the folded sidebar's way back, and the mode
-    /// pill and search only where no bottom tab bar offers them (#1342).
+    /// The top row's buttons for the shell's layout: the folded sidebar's way back, and search only
+    /// where no bottom tab bar offers it (#1342). The mode pill always shows: without it nobody found
+    /// the platform switcher (#1699).
     func refreshShellButtons() {
         guard isViewLoaded else { return }
         let show = mainShell?.showsSidebarRevealButton == true
         browseSidebarButton.isHidden = !show
         immersiveSidebarButton.isHidden = !show
         let hasTabBar = mainShell?.hasBottomTabBar == true
-        for button in [browseModePill, browseSearchButton, immersiveModePill, immersiveSearchButton] {
-            button.isHidden = hasTabBar
-        }
+        browseSearchButton.isHidden = hasTabBar
+        immersiveSearchButton.isHidden = hasTabBar
         for strip in [channelCollectionView, immersiveChannelCollectionView] {
             strip?.collectionViewLayout.invalidateLayout()
         }
     }
 
-    private var offersDMs: Bool { store.activeMode == .douyin && !store.usesMockData }
+    private var offersDMs: Bool {
+        store.activeMode == .douyin && !store.usesMockData && !store.settings.hidesDouyinInbox
+    }
 
     private func browseTabs(_ tabs: [ChannelTab]) -> [ChannelTab] {
-        guard offersDMs, !tabs.isEmpty else { return tabs }
-        var result = tabs
-        let index = tabs.firstIndex { $0.id == "recommend" }.map { $0 + 1 } ?? tabs.endIndex
-        let title = Locale.preferredLanguages.first?.hasPrefix("zh") == false ? "Messages" : "私信"
-        result.insert(ChannelTab(id: "ios:inbox", title: title, kind: .inbox), at: index)
-        return result
+        offersDMs && !tabs.isEmpty ? store.withDouyinInbox(tabs) : tabs
     }
 
     private func showInbox(_ visible: Bool) {
@@ -4052,12 +4047,11 @@ private final class ChannelTabCell: UICollectionViewCell {
 
 // MARK: - Floating Mode Pill & Header Action Buttons (Scroll-Adaptive)
 
+/// The platform's icon and a chevron, no name, so the tabs beside it keep the row.
 @MainActor
 private final class FloatingModePillButton: UIControl {
     private let pillBackground = UIView()
     private let iconView = UIImageView()
-    private let titleLabel = UILabel()
-    private let accentDot = UIView()
     private let chevronView = UIImageView()
 
     private var overlayProgress: CGFloat = 0
@@ -4079,20 +4073,11 @@ private final class FloatingModePillButton: UIControl {
         iconView.clipsToBounds = true
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        accentDot.layer.cornerRadius = 2.5
-        accentDot.translatesAutoresizingMaskIntoConstraints = false
-
         let chevCfg = UIImage.SymbolConfiguration(pointSize: 9.5, weight: .bold)
         chevronView.image = UIImage(systemName: "chevron.down", withConfiguration: chevCfg)
         chevronView.translatesAutoresizingMaskIntoConstraints = false
 
         pillBackground.addSubview(iconView)
-        pillBackground.addSubview(titleLabel)
-        pillBackground.addSubview(accentDot)
         pillBackground.addSubview(chevronView)
 
         NSLayoutConstraint.activate([
@@ -4108,16 +4093,8 @@ private final class FloatingModePillButton: UIControl {
             iconView.widthAnchor.constraint(equalToConstant: 22),
             iconView.heightAnchor.constraint(equalToConstant: 22),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 7),
-            titleLabel.centerYAnchor.constraint(equalTo: pillBackground.centerYAnchor),
-
-            accentDot.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 5),
-            accentDot.centerYAnchor.constraint(equalTo: pillBackground.centerYAnchor),
-            accentDot.widthAnchor.constraint(equalToConstant: 5),
-            accentDot.heightAnchor.constraint(equalToConstant: 5),
-
-            chevronView.leadingAnchor.constraint(equalTo: accentDot.trailingAnchor, constant: 4),
-            chevronView.trailingAnchor.constraint(equalTo: pillBackground.trailingAnchor, constant: -10),
+            chevronView.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 5),
+            chevronView.trailingAnchor.constraint(equalTo: pillBackground.trailingAnchor, constant: -9),
             chevronView.centerYAnchor.constraint(equalTo: pillBackground.centerYAnchor),
         ])
 
@@ -4144,17 +4121,9 @@ private final class FloatingModePillButton: UIControl {
         }
     }
 
-    var titleText: String? { titleLabel.text }
-
     func configure(mode: ModeID) {
         ModeIcon.apply(mode, to: iconView)
-        titleLabel.text = Self.displayTitle(for: mode)
-        accentDot.backgroundColor = Theme.accent(for: mode)
         accessibilityLabel = "当前平台 \(mode.label)，点击切换"
-    }
-
-    static func displayTitle(for mode: ModeID) -> String {
-        mode == .hongguo ? mode.shortLabel : mode.label
     }
 
     func updateOverlayProgress(_ progress: CGFloat) {
@@ -4178,7 +4147,6 @@ private final class FloatingModePillButton: UIControl {
             traits: traitCollection
         ).cgColor
         pillBackground.layer.shadowOpacity = Float(0.16 * (1.0 - p))
-        titleLabel.textColor = .blended(from: .white, to: Theme.textPrimary, progress: p, traits: traitCollection)
         chevronView.tintColor = .blended(
             from: UIColor(white: 1.0, alpha: 0.80),
             to: Theme.textSecondary,
@@ -4319,7 +4287,6 @@ private final class FloatingHeaderActionButton: UIControl {
 private final class ImmersiveModePillButton: UIControl {
     private let pillBackground = UIView()
     private let iconView = UIImageView()
-    private let titleLabel = UILabel()
     private let chevronView = UIImageView()
 
     override init(frame: CGRect) {
@@ -4338,18 +4305,12 @@ private final class ImmersiveModePillButton: UIControl {
         iconView.clipsToBounds = true
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
-        titleLabel.textColor = .white
-        titleLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-
         let chevCfg = UIImage.SymbolConfiguration(pointSize: 9.5, weight: .bold)
         chevronView.image = UIImage(systemName: "chevron.down", withConfiguration: chevCfg)
         chevronView.tintColor = UIColor(white: 1.0, alpha: 0.78)
         chevronView.translatesAutoresizingMaskIntoConstraints = false
 
         pillBackground.addSubview(iconView)
-        pillBackground.addSubview(titleLabel)
         pillBackground.addSubview(chevronView)
 
         NSLayoutConstraint.activate([
@@ -4365,10 +4326,7 @@ private final class ImmersiveModePillButton: UIControl {
             iconView.widthAnchor.constraint(equalToConstant: 22),
             iconView.heightAnchor.constraint(equalToConstant: 22),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
-            titleLabel.centerYAnchor.constraint(equalTo: pillBackground.centerYAnchor),
-
-            chevronView.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 4),
+            chevronView.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 5),
             chevronView.trailingAnchor.constraint(equalTo: pillBackground.trailingAnchor, constant: -9),
             chevronView.centerYAnchor.constraint(equalTo: pillBackground.centerYAnchor),
         ])
@@ -4391,11 +4349,8 @@ private final class ImmersiveModePillButton: UIControl {
         }
     }
 
-    var titleText: String? { titleLabel.text }
-
     func configure(mode: ModeID) {
         ModeIcon.apply(mode, to: iconView)
-        titleLabel.text = mode.shortLabel
         accessibilityLabel = "当前平台 \(mode.label)，点击切换"
     }
 }
