@@ -274,7 +274,9 @@ final class DouyinMix1389Tests: XCTestCase {
         let (feed, sheet) = try await openComments(harness)
         let window = try XCTUnwrap(window)
         let picture = try XCTUnwrap(onScreen(feed.view.shown(PlayerVideoView.self), of: feed).first)
-        func shown() -> CGRect { picture.convert(picture.bounds, to: window) }
+        func shown() -> CGRect { picture.convert(picture.playerLayer.videoRect, to: window) }
+        await waitFor("the picture", in: window) { picture.playerLayer.videoRect.height > 0 }
+        let whole = picture.playerLayer.videoRect.height
         await waitFor("the sheet to open", in: window) { sheet.transitionCoordinator == nil && shown().height < window.bounds.height * 0.5 }
         try await Task.sleep(nanoseconds: 300_000_000)
         let sheetTop = sheet.view.convert(sheet.view.bounds, to: window).minY
@@ -284,7 +286,7 @@ final class DouyinMix1389Tests: XCTestCase {
         let above = window.hitTest(CGPoint(x: window.bounds.midX, y: sheetTop / 2), with: nil)
         try XCTUnwrap(above as? UIControl).sendActions(for: .touchUpInside)
         await waitFor("the video to come back", in: window) {
-            sheet.presentingViewController == nil && abs(shown().height - window.bounds.height) < 1
+            sheet.presentingViewController == nil && abs(shown().height - whole) < 1
         }
     }
 

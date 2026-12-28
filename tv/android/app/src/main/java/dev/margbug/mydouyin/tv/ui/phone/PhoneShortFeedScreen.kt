@@ -133,7 +133,6 @@ import dev.margbug.mydouyin.tv.player.feedPoolCapacity
 import dev.margbug.mydouyin.tv.player.forVideo
 import dev.margbug.mydouyin.tv.player.isLowRamDevice
 import dev.margbug.mydouyin.tv.player.listenTitleFor
-import dev.margbug.mydouyin.tv.player.onStage
 import dev.margbug.mydouyin.tv.player.resolveTouchStageLayout
 import dev.margbug.mydouyin.tv.player.stageLift
 import dev.margbug.mydouyin.tv.remote.KeyInput
@@ -480,7 +479,6 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
         }
         // The embedded feed sits under the shell's floating header.
         val topChrome = topSafeInset + if (host.embedded) EmbeddedHeaderHeight else 52.dp
-        val stageWidth = maxWidth
         val stageHeight = maxHeight
         val layout = resolveTouchStageLayout(vm.playingVideoScale.forVideo(pb.isLandscapeVideo), maxWidth, maxHeight, pb.videoAspect, topSafeInset)
         if (!portrait && !layout.fillsParent && !vm.settings.oledPureBlack && coverUrl.isNotEmpty()) {
@@ -501,8 +499,7 @@ private fun ShortFeedContent(vm: AppViewModel, host: ShortFeedHost, slots: Short
                         .background(Color.Black),
                 ) {
                     if (neighbor is MediaCard) {
-                        val aspect = PlaybackController.expectedAspectFor(neighbor)
-                        val scale = vm.shortVideoScale(neighbor.source).forVideo(aspect > 1f).onStage(stageWidth, stageHeight, aspect)
+                        val scale = vm.shortVideoScale(neighbor.source).forVideo(PlaybackController.expectedAspectFor(neighbor) > 1f)
                         Cover(coverOf(neighbor), Modifier.fillMaxSize(), contentScale = scale.coverContentScale())
                     } else {
                         EpisodeSlideCard(coverUrl, at + 1, loading = false, modifier = Modifier.fillMaxSize())

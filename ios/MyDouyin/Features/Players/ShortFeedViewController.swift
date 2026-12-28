@@ -323,7 +323,6 @@ final class ShortFeedViewController: UIViewController {
         if layout.itemSize != targetSize {
             layout.itemSize = targetSize
             layout.invalidateLayout()
-            updatePoolViewportOrientation()
         }
         collectionView.layoutIfNeeded()
         let targetOffset = CGPoint(x: 0, y: CGFloat(currentIndex) * targetSize.height)
@@ -497,7 +496,6 @@ final class ShortFeedViewController: UIViewController {
             name: .myDouyinSettingsDidChange,
             object: store
         )
-        updatePoolViewportOrientation()
         pool.applySettings()
         loadBingeDetailIfNeeded()
     }
@@ -571,7 +569,6 @@ final class ShortFeedViewController: UIViewController {
                 layout.itemSize = targetSize
                 layout.invalidateLayout()
             }
-            self.updatePoolViewportOrientation()
             self.collectionView.setContentOffset(CGPoint(x: 0, y: CGFloat(savedIndex) * targetSize.height), animated: false)
             self.applyLayoutInsetsToVisibleCells(force: true)
         }
@@ -1118,11 +1115,6 @@ final class ShortFeedViewController: UIViewController {
         }
     }
 
-    private func updatePoolViewportOrientation() {
-        let isPortrait = view.bounds.height == 0 || view.bounds.height >= view.bounds.width
-        pool.viewportIsPortrait = isPortrait
-    }
-
     /// Plays the current page via the 3-slot warm pool when the feed is on screen.
     private func startPlaybackIfVisible() {
         guard isViewLoaded, isVisible, !isAwaitingBingeDetail, pages.indices.contains(currentIndex) else { return }
@@ -1137,7 +1129,6 @@ final class ShortFeedViewController: UIViewController {
         danmakuEngine.stop()
         loadedDanmakuSession = ""
         pausedByIndex[currentIndex] = false
-        updatePoolViewportOrientation()
         pool.activate(index: currentIndex, pages: poolEntries, autoplay: true)
         mountPlayerInActiveCell()
         mountNeighborEnginesIfVisible()
@@ -1147,7 +1138,8 @@ final class ShortFeedViewController: UIViewController {
     private func fitCover(of cell: ShortFeedCell, at index: Int) {
         guard poolEntries.indices.contains(index) else { return }
         let scale = store.videoScale(for: poolEntries[index].request.card.source)
-        cell.setCoverLetterboxed(scale.applied(toLandscape: pool.isLandscape(poolEntries[index], at: index)) != scale)
+            .applied(toLandscape: pool.isLandscape(poolEntries[index], at: index))
+        cell.setCoverLetterboxed(scale == .fitCenter || scale == .fitTop)
     }
 
     private func mountPlayerInActiveCell() {
@@ -2029,7 +2021,6 @@ final class ShortFeedViewController: UIViewController {
     }
 
     @objc private func handleSettingsDidChange() {
-        updatePoolViewportOrientation()
         pool.applySettings()
         danmakuEngine.applySettings()
         applyLayoutInsetsToVisibleCells(force: true)
