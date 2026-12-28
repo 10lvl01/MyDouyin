@@ -82,6 +82,11 @@ func (a *app) applyIncognito() {
 		}
 	}
 	a.hub.SetPause(now)
+	if was.For(hub.Live) != now.For(hub.Live) {
+		for _, w := range a.allWindows() {
+			w.liveReconnectDouyin()
+		}
+	}
 	a.hubRev++
 	a.hubUI.items = a.hub.Visible(a.hubUI.items)
 	a.hubUI.itemsRev++
@@ -206,15 +211,17 @@ func (a *app) shortVideoSource() hub.Source {
 	return hub.Douyin
 }
 
-// hgRecordWatch puts a drama episode on the cross-mode timeline.
+// hgRecordWatch puts a drama episode on the cross-mode timeline, with when
+// the drama was taken back here, which paired devices then keep to (#1705).
 func (a *app) hgRecordWatch(series hg.Series, ep hg.Episode, pos, dur time.Duration) {
 	if dur <= 0 {
 		dur = ep.Duration
 	}
+	last, _ := a.hg.hist.Get(series.ID)
 	a.recordItem(hub.Item{
 		Source: hub.Hongguo, ID: series.ID, Episode: ep.Index,
 		Title: series.Title, Cover: series.CoverURL,
-		Duration: dur, Progress: pos,
+		Duration: dur, Progress: pos, RewoundAt: last.RewoundAt,
 	})
 }
 
