@@ -968,8 +968,10 @@ struct AppSettings: Hashable, Sendable {
     var danmakuFontScale: Float = 1.0
     var danmakuOpacity: Float = 0.85
     var danmakuArea: Float = 0.35
-    /// 弹幕位置 (#1639): 推荐's danmaku start under the top tabs rather than at the top of the screen, behind them.
-    var danmakuBelowHeader: Bool = false
+    /// 弹幕位置 (#1639, #1700): 推荐's danmaku start at the top of the screen, behind the top tabs, rather than under them.
+    var danmakuBehindHeader: Bool = false
+    /// 抖音's notice that AI made a video shows under its caption (#1698).
+    var showsAINotice: Bool = false
 
     var subtitlesEnabled: Bool = true
     var subtitlesBilingual: Bool = true

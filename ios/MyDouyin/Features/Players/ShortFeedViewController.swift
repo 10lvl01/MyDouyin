@@ -687,7 +687,7 @@ final class ShortFeedViewController: UIViewController {
                 leading: next.leading,
                 trailing: next.trailing,
                 embedded: embedded,
-                danmakuBelowHeader: store.settings.danmakuBelowHeader
+                danmakuBehindHeader: store.settings.danmakuBehindHeader
             )
         }
     }
@@ -2028,6 +2028,7 @@ final class ShortFeedViewController: UIViewController {
             cell.setDanmakuEnabled(store.settings.danmakuEnabled)
             cell.hidesCaption = store.settings.hidesShortCaption
             cell.hidesDramaProgress = store.settings.hidesHongguoProgress
+            cell.showsAINotice = store.settings.showsAINotice
             if let index = collectionView.indexPath(for: cell)?.item { fitCover(of: cell, at: index) }
         }
     }
@@ -2400,6 +2401,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
         ) as! ShortFeedCell
         cell.hidesCaption = store.settings.hidesShortCaption
         cell.hidesDramaProgress = store.settings.hidesHongguoProgress
+        cell.showsAINotice = store.settings.showsAINotice
 
         let index = indexPath.item
         let page = pages[index]
@@ -2413,7 +2415,7 @@ extension ShortFeedViewController: UICollectionViewDataSource, UICollectionViewD
             leading: view.safeAreaInsets.left,
             trailing: view.safeAreaInsets.right,
             embedded: embedded,
-            danmakuBelowHeader: store.settings.danmakuBelowHeader
+            danmakuBehindHeader: store.settings.danmakuBehindHeader
         )
 
         let actions = actionsById[card.id]
@@ -3061,6 +3063,10 @@ private final class ShortFeedCell: UICollectionViewCell {
     private let metaStack = UIStackView()
     /// The author, date and title, all of `metaStack` but the 弹 button.
     private let captionStack = UIStackView()
+    /// 显示 AI 生成声明 (#1698).
+    var showsAINotice = false {
+        didSet { setAINotice(aiNoticeLabel.text ?? "") }
+    }
     var hidesCaption = false {
         didSet { captionStack.isHidden = hidesCaption }
     }
@@ -4212,10 +4218,10 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     // MARK: - Dynamic Insets
 
-    func updateOverlayInsets(top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat, embedded: Bool, danmakuBelowHeader: Bool) {
+    func updateOverlayInsets(top: CGFloat, bottom: CGFloat, leading: CGFloat, trailing: CGFloat, embedded: Bool, danmakuBehindHeader: Bool) {
         let safeTop = top > 0 ? top : 44
-        // At the top as 精选's player has them, or under the tabs over an embedded feed (#1639).
-        danmakuTopConstraint.constant = safeTop + (embedded && danmakuBelowHeader ? 56 : 6)
+        // Under the tabs of an embedded feed (#1700), or at the top as 精选's player has them (#1639).
+        danmakuTopConstraint.constant = safeTop + (embedded && !danmakuBehindHeader ? 56 : 6)
         scrubberBottomConstraint.constant = -max(bottom + 4, 12)
         scrubberLeadingConstraint.constant = leading + 14
         scrubberTrailingConstraint.constant = -(trailing + 14)
@@ -4344,9 +4350,8 @@ private final class ShortFeedCell: UICollectionViewCell {
 
     /// 抖音's words under the caption that AI made the video or may have (#1685), gone when there are none.
     func setAINotice(_ notice: String) {
-        guard aiNoticeLabel.text != notice else { return }
         aiNoticeLabel.text = notice
-        aiNoticeLabel.isHidden = notice.isEmpty
+        aiNoticeLabel.isHidden = !showsAINotice || notice.isEmpty
     }
 
     /// The bar of the 合集 the video is in, gone for "".

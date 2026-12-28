@@ -148,20 +148,20 @@ final class DanmakuSubtitleSettingsViewController: UIViewController {
         present(sheet, from: indexPath)
     }
 
-    private static func positionLabel(belowHeader: Bool) -> String { belowHeader ? "顶栏下方" : "顶部" }
+    private static func positionLabel(behindHeader: Bool) -> String { behindHeader ? "顶部" : "顶栏下方" }
 
     /// 弹幕位置 (#1639).
     private func presentPositionPicker(from indexPath: IndexPath) {
         let sheet = UIAlertController(
             title: "弹幕位置",
-            message: "推荐等带顶栏的滑动页，弹幕从屏幕顶部还是顶栏下方开始；全屏播放始终从顶部开始",
+            message: "推荐等带顶栏的滑动页，弹幕从顶栏下方还是屏幕顶部开始；全屏播放始终从顶部开始",
             preferredStyle: .actionSheet
         )
-        for below in [false, true] {
-            let label = Self.positionLabel(belowHeader: below)
-            let title = store.settings.danmakuBelowHeader == below ? "\(label) ✓" : label
+        for behind in [false, true] {
+            let label = Self.positionLabel(behindHeader: behind)
+            let title = store.settings.danmakuBehindHeader == behind ? "\(label) ✓" : label
             sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
-                self?.store.settings.danmakuBelowHeader = below
+                self?.store.settings.danmakuBehindHeader = behind
             })
         }
         present(sheet, from: indexPath)
@@ -309,7 +309,7 @@ extension DanmakuSubtitleSettingsViewController: UITableViewDataSource, UITableV
                     symbol: "arrow.up.to.line",
                     badgeColor: SettingsPalette.cobalt,
                     title: "弹幕位置",
-                    value: Self.positionLabel(belowHeader: s.danmakuBelowHeader),
+                    value: Self.positionLabel(behindHeader: s.danmakuBehindHeader),
                     showsDisclosure: true,
                     isDimmed: !s.danmakuEnabled
                 )
@@ -970,6 +970,7 @@ final class AccountAndProxyViewController: UIViewController {
         case keywords
         case orient
         case leftSwipe
+        case aiNotice
     }
 
     /// A mode whose login methods open as soon as the page shows (a feed's “去登录”).
@@ -1435,6 +1436,18 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
                     self?.store.settings.leftSwipeOpensAuthor = isOn
                 }
                 return cell
+            case .aiNotice:
+                let cell = tableView.dequeueReusableCell(withIdentifier: SettingsSwitchCell.reuseId, for: indexPath) as! SettingsSwitchCell
+                cell.configure(
+                    symbol: "text.below.photo",
+                    badgeColor: Theme.accent(for: .douyin),
+                    title: bilingual("显示 AI 生成声明", en: "Show AI-generated notice"),
+                    subtitle: bilingual("抖音标注由 AI 生成的视频，在文案下方多显示一行声明", en: "Adds a line under the caption of videos Douyin marks as made by AI"),
+                    isOn: store.settings.showsAINotice
+                ) { [weak self] isOn in
+                    self?.store.settings.showsAINotice = isOn
+                }
+                return cell
             }
             let cell = tableView.dequeueReusableCell(withIdentifier: SettingsValueCell.reuseId, for: indexPath) as! SettingsValueCell
             cell.configure(symbol: symbol, badgeColor: Theme.accent(for: .douyin), title: title, value: value, showsDisclosure: true)
@@ -1475,7 +1488,7 @@ extension AccountAndProxyViewController: UITableViewDataSource, UITableViewDeleg
             case .blockedAuthors: presentBlockedAuthors(from: indexPath)
             case .keywords: presentKeywords(from: indexPath)
             case .orient: presentOrientPicker(from: indexPath)
-            case .leftSwipe, nil: break
+            case .leftSwipe, .aiNotice, nil: break
             }
 
         case .accounts:

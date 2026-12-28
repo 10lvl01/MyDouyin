@@ -158,6 +158,7 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(settings.biliSponsorServer, "https://bsb.example.com")
         XCTAssertEqual(settings.hiddenModes, ["tiktok"])
         XCTAssertEqual(settings.danmakuBlock, ["剧透"])
+        XCTAssertTrue(settings.danmakuBehindHeader && settings.showAINotice)
         XCTAssertEqual(settings.knownModes.count, 12)
         XCTAssertTrue(settings.knownModes.contains(ModeID(rawValue: "weread")), "微信读书 is a known mode since it merged")
 

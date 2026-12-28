@@ -53,6 +53,22 @@ final class CropPortraitOnly1461Tests: XCTestCase {
         feed.view.shown(MediaArtworkView.self).first { $0.bounds.width == feed.view.bounds.width }?.isLetterboxed
     }
 
+    /// 推荐's danmaku keep clear of the tabs over it (#1700), and start behind them once 弹幕位置 says so (#1639).
+    func testDanmakuStartUnderTheTabsUnlessAskedBehindThem() async throws {
+        let (feed, store) = try await open(.fitCenter, vertical: true, size: (90, 160))
+        let window = try XCTUnwrap(window)
+        func top() throws -> CGFloat {
+            window.layoutIfNeeded()
+            let layer = try XCTUnwrap(feed.view.shown(DanmakuOverlayView.self).first)
+            return layer.convert(layer.bounds, to: window).minY
+        }
+        let tab = try XCTUnwrap(window.shown(UILabel.self).first { $0.text == "推荐" })
+        let tabs = tab.convert(tab.bounds, to: window)
+        XCTAssertGreaterThan(try top(), tabs.maxY)
+        store.settings.danmakuBehindHeader = true
+        XCTAssertLessThan(try top(), tabs.maxY)
+    }
+
     func testAPortraitVideoIsCropped() async throws {
         let (feed, _) = try await open(.cropZoom, vertical: true, size: (90, 160))
         XCTAssertEqual(layer(in: feed)?.videoGravity, .resizeAspectFill)
