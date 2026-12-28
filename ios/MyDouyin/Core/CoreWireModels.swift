@@ -172,6 +172,12 @@ struct CoreErrorAction: RawRepresentable, WireDefaultable, Sendable, Expressible
 struct CoreVerifyChallenge: Codable, Sendable, Hashable {
     @Lenient var pageUrl: String = ""
     @Lenient var probeUrl: String = ""
+    /// Sign the probe for a page without keys of its own (#1520).
+    @Lenient var probeHeaders: [String: String] = [:]
+    /// The page would show no captcha, the login being another device's: only signing in here helps (#1704).
+    @Lenient var unsigned: Bool = false
+
+    var actionTitle: String { unsigned ? "本机重新登录" : "去验证" }
 }
 
 struct CoreErrorDetail: Codable, Sendable, Hashable {

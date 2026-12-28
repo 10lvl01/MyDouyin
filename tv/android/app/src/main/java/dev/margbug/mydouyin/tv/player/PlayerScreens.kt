@@ -2672,7 +2672,7 @@ private fun TouchCommentRow(
                         Text(error, style = MaterialTheme.typography.labelSmall, color = TvColors.textDim, modifier = Modifier.weight(1f, fill = false))
                         thread?.verify?.let { challenge ->
                             Text(
-                                "去验证", style = MaterialTheme.typography.labelMedium, color = accent,
+                                challenge.actionLabel, style = MaterialTheme.typography.labelMedium, color = accent,
                                 modifier = Modifier.clickable { verifyReplies(challenge) }.padding(10.dp),
                             )
                         }

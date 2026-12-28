@@ -1682,6 +1682,9 @@ final class AppStore {
         if mode == .douyin { douyinSignInPage = page }
     }
 
+    /// Has the login page about to open ask for a login instead of showing the one in use.
+    func forgetDouyinWebLogin() async { await bridge?.forgetDouyinWebLogin() }
+
     func endSignIn(on page: UIViewController) {
         if douyinSignInPage === page { douyinSignInPage = nil }
     }

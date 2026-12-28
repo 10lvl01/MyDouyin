@@ -187,6 +187,8 @@ final class CoreContractTests: XCTestCase {
         XCTAssertEqual(held.code, "need_verify")
         XCTAssertEqual(held.verify?.pageUrl, "https://www.douyin.com/user/self")
         XCTAssertTrue(held.verify?.probeUrl.contains("/aweme/v1/web/comment/list/reply/") == true)
+        XCTAssertEqual(held.verify?.probeHeaders, ["bd-ticket-guard-version": "2"])
+        XCTAssertEqual(held.verify?.unsigned, true)
     }
 
     @MainActor

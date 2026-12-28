@@ -1682,14 +1682,18 @@ data class ErrorDetail(
 /**
  * A read the platform held back for its verification (internal/core/errors.go VerifyChallenge): show [pageUrl],
  * fetch [probeUrl] from it until the answer is no longer held back, then `POST /auth/{mode}/verified` and retry.
- * [probeHeaders] go with the fetch from a page that has no signing keys of its own (#1520).
+ * [probeHeaders] go with the fetch from a page that has no signing keys of its own (#1520). [unsigned] is one the
+ * page would show no captcha for, the login being another device's: only signing in here helps (#1704).
  */
 @Serializable
 data class VerifyChallenge(
     val pageUrl: String = "",
     val probeUrl: String = "",
     val probeHeaders: Map<String, String> = emptyMap(),
-)
+    val unsigned: Boolean = false,
+) {
+    val actionLabel: String get() = if (unsigned) "本机重新登录" else "去验证"
+}
 
 @Serializable
 data class ErrorBody(val error: ErrorDetail = ErrorDetail())

@@ -6608,9 +6608,10 @@ class AppViewModel internal constructor(
     internal var verification by mutableStateOf<VerificationUi?>(null)
         private set
 
-    /** Shows [challenge] for the user to pass on this device, then runs [retry] (#761). */
+    /** Shows [challenge] for the user to pass on this device, or the login that one without a captcha needs, then runs [retry] (#761, #1704). */
     fun startVerification(m: Mode, challenge: VerifyChallenge, retry: () -> Unit) {
         verification = VerificationUi(m, challenge, retry)
+        if (challenge.unsigned) signInInsteadOfVerifying()
     }
 
     private fun startVerificationWithDismiss(
