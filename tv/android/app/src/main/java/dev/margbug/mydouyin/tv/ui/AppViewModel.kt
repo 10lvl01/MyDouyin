@@ -1520,7 +1520,10 @@ class AppViewModel internal constructor(
     private fun fetchPastFilteredPage(key: String, page: List<MediaCard>) {
         if (page.isEmpty()) {
             // The core read several pages on and its filters emptied each (#1479): say so, or 推荐 only seems stuck.
-            if (feeds[key]?.load?.valueOrNull?.hasMore == true) showToast("接连几页都被过滤，已暂停自动加载，可减少屏蔽关键词后再试")
+            if (feeds[key]?.load?.valueOrNull?.hasMore == true) {
+                val advice = if (key.startsWith("${Mode.DOUYIN.id}/")) "减少屏蔽关键词" else "放宽筛选条件"
+                showToast("接连几页都被过滤，已暂停自动加载，可${advice}后再试")
+            }
             return
         }
         if (shownCards(key, page).isNotEmpty()) {

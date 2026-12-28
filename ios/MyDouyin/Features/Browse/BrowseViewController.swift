@@ -1848,7 +1848,8 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
 
     /// Returns the next filter map after selecting `value` for `key`.
     /// In comic modes, changing `source` clears stale `tab`, `category` and `opt*` keys;
-    /// changing `category` clears stale `opt*` keys.
+    /// changing `category` clears stale `opt*` keys. 番茄's `gender` has categories of its own, and each category
+    /// filters of its own; `status` and `score` go for all (#1718).
     static func updatedFilter(
         _ current: [String: String],
         selecting value: String,
@@ -1857,6 +1858,10 @@ final class BrowseViewController: UIViewController, SystemNavigationBarHiding {
     ) -> [String: String] {
         var next = current
         next[key] = value
+        if mode == .fanqie, key == "gender" || key == "category" {
+            let kept = key == "gender" ? ["gender", "status", "score"] : ["gender", "category", "status", "score"]
+            return next.filter { kept.contains($0.key) }
+        }
         if mode.isComicMode || mode.supportsComicSources {
             if key == "source" {
                 next.removeValue(forKey: "tab")
